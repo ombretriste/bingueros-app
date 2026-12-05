@@ -1,30 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- BingAPP: una entrada con la cuadrilla (tres amigos) en línea blanca sobre degradado coral. Mismas coordenadas en logo.js -->
   <defs>
-    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512"><stop offset="0" stop-color="#FF5E62"/><stop offset="1" stop-color="#FF9966"/></linearGradient>
-    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <!-- Mismo degradado, concentrado en la zona de las caras -->
-    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="140" y1="200" x2="372" y2="312"><stop offset="0" stop-color="#FF5E62"/><stop offset="1" stop-color="#FF9966"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b4232f"/><stop offset=".55" stop-color="#ff5e62"/><stop offset="1" stop-color="#ff9966"/></linearGradient>
+    <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect width="512" height="512" rx="112" fill="url(#gl)"/>
-  <!-- Entrada inclinada con muescas laterales (mismas coordenadas que logo.js) -->
-  <g transform="rotate(-12 256 256)">
-    <path transform="translate(2 14)" fill="#B8323F" fill-opacity=".18" d="M118 146H394A32 32 0 0 1 426 178V222A34 34 0 0 0 426 290V334A32 32 0 0 1 394 366H118A32 32 0 0 1 86 334V290A34 34 0 0 0 86 222V178A32 32 0 0 1 118 146Z"/>
-    <path fill="#fff" d="M118 146H394A32 32 0 0 1 426 178V222A34 34 0 0 0 426 290V334A32 32 0 0 1 394 366H118A32 32 0 0 1 86 334V290A34 34 0 0 0 86 222V178A32 32 0 0 1 118 146Z"/>
-    <!-- La cuadrilla: tres caras -->
-    <g fill="url(#ink)">
-      <circle cx="174" cy="266" r="34"/>
-      <circle cx="338" cy="266" r="34"/>
-      <circle cx="256" cy="244" r="44"/>
-    </g>
-    <g fill="#fff">
-      <circle cx="163" cy="259" r="5"/><circle cx="185" cy="259" r="5"/>
-      <circle cx="327" cy="259" r="5"/><circle cx="349" cy="259" r="5"/>
-      <circle cx="242" cy="235" r="6.5"/><circle cx="270" cy="235" r="6.5"/>
-    </g>
-    <g fill="none" stroke="#fff" stroke-linecap="round">
-      <path stroke-width="6" d="M163 276q11 10 22 0M327 276q11 10 22 0"/>
-      <path stroke-width="7.5" d="M241 256q15 14 30 0"/>
+  <rect width="120" height="120" rx="26.9" fill="url(#bg)"/>
+  <rect width="120" height="120" rx="26.9" fill="url(#gl)"/>
+  <g transform="translate(7 7) scale(.88) rotate(-12 60 60)">
+    <path d="M25 33H95a7 7 0 0 1 7 7v12a8 8 0 0 0 0 16v12a7 7 0 0 1-7 7H25a7 7 0 0 1-7-7V68a8 8 0 0 0 0-16V40a7 7 0 0 1 7-7z" stroke="#fff" stroke-width="5.5"/>
+    <path d="M38 41v38" stroke="#fff" stroke-width="3.5" stroke-dasharray="4 6" opacity=".9"/>
+    <g stroke="#fff" stroke-width="5">
+      <circle cx="52" cy="56" r="4.8"/><path d="M44 76a9 9 0 0 1 8.5-9"/>
+      <circle cx="88" cy="56" r="4.8"/><path d="M96 76a9 9 0 0 0-8.5-9"/>
+      <circle cx="70" cy="51" r="7"/><path d="M57 77a13 13 0 0 1 26 0"/>
     </g>
   </g>
 </svg>

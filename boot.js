@@ -1,15 +1,15 @@
 // Se carga en <head> antes de pintar. Está en un archivo aparte (y no dentro de index.html)
 // porque la política de seguridad (CSP, en vercel.json) no permite scripts en línea.
 
-// Aplica estilo, tema y fondo antes de pintar (evita un destello del tema equivocado).
-// Con theme = 'auto' es el CSS quien decide claro u oscuro (prefers-color-scheme).
+// Aplica el modo (oscuro, claro o automático) antes de pintar: evita un destello del tema equivocado.
+// Solo hay estilo Apple; no hay opción de estilo OmT ni fondos.
 (function () {
   var d = {};
   try { d = JSON.parse(localStorage.getItem('bingapp:display') || '{}') || {}; } catch (e) {}
+  var light = d.theme === 'light' || (d.theme !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
   var root = document.documentElement;
-  root.dataset.ui = d.ui || 'apple';
-  root.dataset.theme = d.theme || 'auto';
-  root.dataset.bg = d.bg || 'atardecer';
+  root.dataset.ui = 'apple';
+  root.dataset.theme = light ? 'light' : 'dark';
 })();
 
 // Vercel Web Analytics: sin cookies; solo visitas y las funciones que se abren. Se quita de la

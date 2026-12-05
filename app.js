@@ -1,7 +1,7 @@
 'use strict';
 
 // BingAPP: interfaz y datos locales; el contenido sincronizado siempre viaja cifrado.
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) {} };
 const trackLabel = (label) => track(`/${label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 const STORAGE_KEY = 'bingapp:v1';
@@ -10,6 +10,7 @@ const SESSION_KEY = 'bingapp:session';
 const ME_KEY = 'bingapp:meId';
 const CHAT_READ_KEY = 'bingapp:chatRead';
 const CHAT_QUEUE_KEY = 'bingapp:chatQueue';
+const INSTALL_HINT_KEY = 'bingapp:installHint';
 const API = 'api/sync';
 const ITERATIONS = 200000;
 const CATEGORIES = ['cena','fiesta','concierto','viaje','deporte','cultura','escapada','otro'];
@@ -37,7 +38,7 @@ let pushTimer = 0;
 let chatItems = read('bingapp:chat', []);
 let unread = 0;
 let chatRead = Number(localStorage.getItem(CHAT_READ_KEY) || 0);
-let displayPrefs = read(DISPLAY_KEY, { ui: 'apple', theme: 'auto', bg: 'atardecer' });
+let displayPrefs = { theme: 'auto' };
 const persist = () => { write(STORAGE_KEY, data); queuePush(); };
 const me = () => data.members.find(m => m.id === meId);
 const member = (id) => data.members.find(m => m.id === id);
@@ -53,11 +54,11 @@ data.members = (Array.isArray(data.members) ? data.members : []).map((person) =>
 data.plans = Array.isArray(data.plans) ? data.plans : [];
 const safePlace = (p) => p && typeof p === 'object' ? { name:String(p.name||'').slice(0,200), url:/^https:\/\//.test(p.url||'')?String(p.url).slice(0,800):'', lat:Number.isFinite(+p.lat)?+p.lat:null, lng:Number.isFinite(+p.lng)?+p.lng:null } : null;
 function iconLogo() {
-  document.querySelectorAll('.logo-slot').forEach(el => { const size=Number(el.dataset.logo)||32; const splash=!!el.closest('.splash');
-    const svg=window.BingLogo?.svg?.(size,splash); el.innerHTML=svg || `<span class="logo-fallback" aria-hidden="true">B</span>`; });
+  document.querySelectorAll('.logo-slot').forEach(el => { const size=Number(el.dataset.logo)||32;
+    const svg=window.BingLogo?.svg?.(size); el.innerHTML=svg || `<span class="logo-fallback" aria-hidden="true">B</span>`; });
   $('app-version').textContent = `Versión ${APP_VERSION}`;
 }
-function showApp() { $('splash').hidden=true; $('app').hidden=false; document.body.classList.remove('booting'); $('group-label').textContent=account?.name||''; }
+function showApp() { document.body.classList.remove('logged-out'); $('group-label').textContent=account?.name||''; }
 function openSheet(title, body, cls='') {
   document.querySelector('.sheet-backdrop')?.remove(); const back=document.createElement('div'); back.className='sheet-backdrop';
   back.innerHTML=`<section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" type="button" data-close aria-label="Cerrar">×</button></div><div class="sheet-body">${body}</div></section>`;
@@ -206,11 +207,9 @@ function formPlan(plan = null, proposal = false) {
 
 function parseMapsText(text){const raw=String(text||'').trim(),m=raw.match(/https?:\/\/(?:maps\.apple(?:\.com)?|maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)[^\s]*/i);if(!m)return null;const url=m[0].replace(/[),.;]+$/,'').replace(/^http:/,'https:');let name='';let lat=null,lng=null;try{const u=new URL(url),q=u.searchParams,pair=v=>String(v||'').match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/),c=u.pathname.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||pair(q.get('ll'))||pair(q.get('coordinate'))||pair(q.get('q'))||pair(q.get('query'));if(c){lat=Number(c[1]);lng=Number(c[2]);}const place=u.pathname.match(/\/maps\/place\/([^/@]+)/),label=q.get('name')||q.get('q')||q.get('query')||'';name=place?decodeURIComponent(place[1].replace(/\+/g,' ')):label;if(name&&pair(name))name='';}catch(_){}if(!name)name=raw.replace(m[0],'').split('\n').map(x=>x.trim()).find(Boolean)||'';return {name,url,lat,lng};}
 function showLogin() {
-  $('splash').hidden = true;
-  document.body.classList.remove('booting');
-  $('app').hidden = false;
+  document.body.classList.add('logged-out');
   $('group-label').textContent = '';
-  $('view').innerHTML = `<section class="welcome"><div class="welcome-mark">✦</div><h1>Planes que salen mejor <em>en grupo</em></h1><p>Una cuadrilla, un sitio para organizarlo todo.</p><form id="login-form" class="login-card"><label class="field">Nombre de la cuadrilla<input name="name" autocomplete="organization" required placeholder="Los del jueves" /></label><label class="field">Contraseña compartida<input name="password" type="password" autocomplete="current-password" required /></label><label id="invite-wrap" class="field" hidden>Clave de registro<input name="invite" type="password" /></label><div class="form-actions"><button class="primary-btn" type="submit">Entrar</button><button class="text-btn" id="register-btn" type="button">Crear cuadrilla</button></div><p class="muted small" id="login-hint">La contraseña es la misma para toda la cuadrilla.</p></form></section>`;
+  $('view').innerHTML = `<section class="welcome"><div class="welcome-mark">${window.BingLogo?.svg?.(56) || ''}</div><h1>Planes que salen mejor <em>en grupo</em></h1><p>Una cuadrilla, un sitio para organizarlo todo.</p><form id="login-form" class="login-card"><label class="field">Nombre de la cuadrilla<input name="name" autocomplete="organization" required placeholder="Los del jueves" /></label><label class="field">Contraseña compartida<input name="password" type="password" autocomplete="current-password" required /></label><label id="invite-wrap" class="field" hidden>Clave de registro<input name="invite" type="password" /></label><div class="form-actions"><button class="primary-btn" type="submit">Entrar</button><button class="text-btn" id="register-btn" type="button">Crear cuadrilla</button></div><p class="muted small" id="login-hint">La contraseña es la misma para toda la cuadrilla.</p></form></section>`;
   let registering = false;
   $('register-btn').onclick = () => {
     registering = !registering;
@@ -791,7 +790,65 @@ async function putAttachment(plan, file) {
 }
 async function getAttachment(meta){let cached=await readAttachmentCache(meta.id);if(cached)return cached;let encoded='';for(let i=0;i<meta.n;i++){const part=await api('att-get',{id:meta.id,i});encoded+=part.data;}const bytes=unb64(encoded),iv=bytes.slice(0,12),ct=bytes.slice(12),key=await crypto.subtle.importKey('raw',unb64(account.key),'AES-GCM',['decrypt']);const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,ct);cached=new Blob([plain],{type:meta.type});await cacheAttachment(meta.id,cached);return cached;}
 function addSheet(){const body=`<div class="create-options"><button data-new="plan"><span>🗓️</span><b>Crear un plan</b><small>Ya tiene fecha y hora</small></button><button data-new="proposal"><span>💡</span><b>Proponer un plan</b><small>Que la cuadrilla elija fecha</small></button></div>`;const s=openSheet('¿Qué montamos?',body);s.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{s.closest('.sheet-backdrop').remove();formPlan(null,b.dataset.new==='proposal');});}
-function openMenu(){const menu=$('menu');menu.hidden=!menu.hidden;if(menu.hidden)return;menu.innerHTML=`<button class="menu-item" data-menu="profile">${esc(safeEmoji(me()?.emoji))} Mi perfil</button><button class="menu-item" data-menu="group">♧ Cuadrilla e invitación</button><button class="menu-item" data-menu="display">◐ Opciones de visualización</button><button class="menu-item" data-menu="export">⇩ Exportar copia</button><button class="menu-item" data-menu="import">⇧ Importar copia</button><button class="menu-item danger" data-menu="logout">↪ Cerrar sesión</button>`;menu.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{menu.hidden=true;menuAction(b.dataset.menu);});}
+// ---------- Menú ⋯ (mismo estilo que el resto de apps: iconos de línea e Información al final) ----------
+const ICONS = {
+  user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  group: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19M16 5.5a3 3 0 0 1 0 5.8M16.5 13a4 4 0 0 1 4 4V19"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+  save: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5"/><path d="M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16"/>',
+  load: '<path d="M12 15.5V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16"/>',
+  logout: '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14"/><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
+  chevron: '<path d="M9 5l7 7-7 7"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/>',
+  vote: '<path d="M12 3.5 21 12l-9 8.5L3 12z"/><path d="M12 8.5v5M12 16.5h.01"/>',
+  chat: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 4v-4.1A2.5 2.5 0 0 1 4 14.5z"/><path d="M8 8h8M8 12h5"/>',
+  wallet: '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M15.5 14.5h2"/>',
+  share: '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1"/>',
+  more: '<circle cx="12" cy="5.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18.5" r="1.5" fill="currentColor"/>',
+  add: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M12 8.5v7M8.5 12h7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+const icon = (name, size = 22) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
+function openMenu() {
+  const menu = $('menu');
+  if (!menu.hidden) { closeMenu(); return; }
+  const items = [
+    ...(account ? [
+      ...(me() ? [{ label: 'Mi perfil', icon: 'user', action: 'profile' }] : []),
+      { label: 'Cuadrilla e invitación', icon: 'group', action: 'group' },
+    ] : []),
+    { label: 'Opciones de visualización', icon: 'palette', action: 'display' },
+    ...(account ? [
+      { label: 'Exportar copia', icon: 'save', action: 'export' },
+      { label: 'Importar copia', icon: 'load', action: 'import' },
+    ] : []),
+    { label: 'Instrucciones de uso', icon: 'help', action: 'help' },
+    { label: 'Información', icon: 'info', action: 'info' },
+    ...(account ? [{ label: 'Cerrar sesión', icon: 'logout', action: 'logout', danger: true }] : []),
+  ];
+  menu.innerHTML = items.map((m, i) =>
+    `<button class="menu-item${m.danger ? ' danger' : ''}" role="menuitem" type="button" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
+  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+    const m = items[b.dataset.i];
+    closeMenu();
+    trackLabel(m.label);
+    menuAction(m.action);
+  }));
+  const r = $('menu-btn').getBoundingClientRect();
+  menu.style.top = `${r.bottom + 6}px`;
+  menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.hidden = false;
+  $('menu-btn').setAttribute('aria-expanded', 'true');
+}
+function closeMenu() {
+  $('menu').hidden = true;
+  $('menu-btn').setAttribute('aria-expanded', 'false');
+}
+window.addEventListener('resize', closeMenu);
 function menuAction(action) {
   if (action === 'profile') profileSheet();
   if (action === 'display') displaySheet();
@@ -799,6 +856,8 @@ function menuAction(action) {
   if (action === 'import') $('import-input').click();
   if (action === 'logout') logout();
   if (action === 'group') groupSheet();
+  if (action === 'help') openHelpSheet();
+  if (action === 'info') openInfoSheet();
 }
 
 function logout() {
@@ -820,22 +879,175 @@ function logout() {
   document.querySelector('.sheet-backdrop')?.remove();
   showLogin();
 }
-function displaySheet(){const d=read(DISPLAY_KEY,{ui:'apple',theme:'auto',bg:'atardecer'});const s=openSheet('Opciones de visualización',`<label class="field">Estilo<select name="ui"><option value="apple">Apple</option><option value="omt">OmT</option></select></label><label class="field">Tema<select name="theme"><option value="auto">Automático</option><option value="dark">Oscuro</option><option value="light">Claro</option></select></label><label class="field">Fondo OmT<select name="bg"><option value="atardecer">Atardecer</option><option value="noche">Noche</option><option value="menta">Menta</option><option value="glaciar">Glaciar</option></select></label><button class="primary-btn" id="save-display">Guardar</button>`);for(const k of ['ui','theme','bg'])s.querySelector(`[name="${k}"]`).value=d[k];s.querySelector('#save-display').onclick=()=>{const v={};for(const k of ['ui','theme','bg'])v[k]=s.querySelector(`[name="${k}"]`).value;write(DISPLAY_KEY,v);applyDisplay(v);s.closest('.sheet-backdrop').remove();};}
+// ---------- Hojas con el estilo del resto de apps (título, contenido y botón Listo) ----------
+function newSheet(center = false) {
+  document.querySelector('.sheet-backdrop')?.remove();
+  const back = document.createElement('div');
+  back.className = `sheet-backdrop${center ? ' center' : ''}`;
+  document.body.append(back);
+  back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
+  return back;
+}
+const closeSheet = () => document.querySelector('.sheet-backdrop')?.remove();
+
+// ---------- Opciones de visualización: solo el modo (oscuro, claro o automático) ----------
+function displaySheet() {
+  const back = newSheet();
+  const draw = () => {
+    back.innerHTML = `
+      <div class="sheet fam-sheet" role="dialog" aria-modal="true" aria-label="Opciones de visualización">
+        <h2 class="sheet-title">Opciones de visualización</h2>
+        <p class="opt-label">Modo</p>
+        <div class="seg" role="group" aria-label="Modo">
+          ${[['dark', 'Oscuro'], ['light', 'Claro'], ['auto', 'Automático']].map(([v, l]) =>
+            `<button type="button" data-theme-opt="${v}" class="${displayPrefs.theme === v ? 'on' : ''}" aria-pressed="${displayPrefs.theme === v}">${l}</button>`).join('')}
+        </div>
+        <p class="muted small">${displayPrefs.theme === 'auto' ? 'Sigue el modo claro u oscuro del sistema.' : '&nbsp;'}</p>
+        <div class="sheet-actions"><button class="done-btn" type="button">Listo</button></div>
+      </div>`;
+    back.querySelectorAll('[data-theme-opt]').forEach((b) => b.addEventListener('click', () => {
+      applyDisplay({ theme: b.dataset.themeOpt });
+      write(DISPLAY_KEY, displayPrefs);
+      draw();
+    }));
+    back.querySelector('.done-btn').addEventListener('click', closeSheet);
+  };
+  draw();
+}
+
+// ---------- Información (menú ⋯) ----------
+function openInfoSheet() {
+  const back = newSheet(true);
+  back.innerHTML = `
+    <div class="sheet fam-sheet" role="dialog" aria-modal="true" aria-label="Información">
+      <span class="install-logo">${window.BingLogo?.svg?.(56) || ''}</span>
+      <h2 class="sheet-title">BingAPP</h2>
+      <p class="small muted">Versión ${APP_VERSION} · by OmT Finance</p>
+      <p class="small">Los planes de la cuadrilla en un solo sitio: fechas, lugares, entradas, propuestas para votar, chat y el bote de gastos con quién debe a quién.</p>
+      <p class="small muted">Todo se cifra en este dispositivo con la contraseña de la cuadrilla antes de sincronizarse: el servidor solo guarda datos cifrados que no puede leer.</p>
+      <div class="sheet-actions"><button type="button" class="done-btn">Cerrar</button></div>
+    </div>`;
+  back.querySelector('.done-btn').addEventListener('click', closeSheet);
+}
+
+// ---------- Instrucciones de uso (menú ⋯) ----------
+// Textos fijos. Cada apartado se abre y se cierra tocándolo; los abiertos se recuerdan mientras la app esté abierta.
+const HELP = [
+  { icon: 'info', title: 'Primeros pasos', items: [
+    '<b>Instálala en el móvil</b> para abrirla como una app más: en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú ⋮ › <b>Instalar aplicación</b>.',
+    'Entra en tu cuadrilla con su <b>nombre y la contraseña compartida</b>. Para crear una nueva hace falta la clave de registro.',
+    'Después elige <b>quién eres</b>: nombre, emoji y color. Lo puedes cambiar en ⋯ › <b>Mi perfil</b>.',
+    'Para invitar a alguien: ⋯ › <b>Cuadrilla e invitación</b>. La contraseña pásala siempre por privado.',
+  ] },
+  { icon: 'calendar', title: 'Planes', items: [
+    'Con el botón <b>+</b> creas un plan con fecha o una propuesta para que la cuadrilla elija.',
+    'La lista se ordena por <b>Esta semana</b>, <b>Este mes</b>, <b>Más adelante</b> y <b>Sin fecha</b>; los pasados quedan en <b>Ya vividos</b>.',
+    'En cada plan: lugar (pega el enlace de Google Maps o Apple Maps), notas, <b>Voy / Quizá / No voy</b>, entradas en PDF o imagen, quién lleva qué y gastos.',
+    'Desde el plan puedes <b>añadirlo al calendario</b> o compartirlo.',
+  ] },
+  { icon: 'vote', title: 'Propuestas', items: [
+    'Cada uno marca las fechas que le vienen bien, como en un Doodle, y pulsa <b>Me apunto</b>.',
+    'Cuando esté claro, <b>Convertir en plan</b> lo pasa a la lista de planes con la fecha elegida.',
+  ] },
+  { icon: 'chat', title: 'Chat', items: [
+    'Hay un chat <b>general</b> y un hilo por cada plan. El número en la pestaña indica los mensajes sin leer.',
+  ] },
+  { icon: 'wallet', title: 'Cuadrilla y gastos', items: [
+    'En <b>Cuadrilla</b> ves a los miembros y el <b>bote</b>: lo que ha pagado cada uno y quién debe a quién.',
+    'Los gastos se apuntan dentro de cada plan y se reparten entre quienes elijas.',
+    'Con ⋯ › <b>Exportar copia</b> guardas un archivo con los planes; <b>Importar copia</b> lo recupera.',
+  ] },
+];
+const helpOpen = new Set();
+function openHelpSheet() {
+  const back = newSheet();
+  back.innerHTML = `
+    <div class="sheet fam-sheet help-sheet" role="dialog" aria-modal="true" aria-label="Instrucciones de uso">
+      <h2 class="sheet-title">Instrucciones de uso</h2>
+      <p class="muted small">Toca cada apartado para ver cómo funciona.</p>
+      <div class="help-list">${HELP.map((h, i) => `
+        <details class="help-sec" data-h="${i}" ${helpOpen.has(i) ? 'open' : ''}>
+          <summary><span class="help-icon">${icon(h.icon, 20)}</span><b>${h.title}</b><span class="help-chev">${icon('chevron', 18)}</span></summary>
+          <ul>${h.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+        </details>`).join('')}
+      </div>
+      <div class="sheet-actions"><button class="done-btn" type="button">Listo</button></div>
+    </div>`;
+  back.querySelector('.done-btn').addEventListener('click', closeSheet);
+  back.querySelectorAll('.help-sec').forEach((d) => d.addEventListener('toggle', () => {
+    const i = Number(d.dataset.h);
+    if (d.open) helpOpen.add(i); else helpOpen.delete(i);
+  }));
+}
+
+// ---------- Pantalla de inicio ----------
+// Sin botón Entrar: el icono aparece, se dibuja la entrada, entran los tres amigos y lo recorre un brillo;
+// luego se pasa sola a la app con la transición de cristal, como en las demás apps. La espera acaba cuando
+// el brillo lo ha recorrido una vez: si se cambian los tiempos de .lg-shine en logo.css, cambiarlos aquí.
+const SHINE_DELAY_MS = 900, SHINE_CYCLE_MS = 2400;
+const SPLASH_HOLD_MS = SHINE_DELAY_MS + SHINE_CYCLE_MS * 0.41 + 100;
+const SPLASH_OUT_MS = 700;
+function enterApp() {
+  const body = document.body;
+  if (!$('splash') || body.classList.contains('entering')) return;
+  body.classList.add('entering');
+  setTimeout(() => {
+    $('splash').remove();
+    body.classList.remove('booting', 'entering');
+    maybeShowInstallHint();
+  }, SPLASH_OUT_MS);
+}
+
+// ---------- Aviso: añadir a la pantalla de inicio (solo móvil y tablet) ----------
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function maybeShowInstallHint() {
+  if (!(isIOS || isAndroid) || isStandalone()) return;
+  if (read(INSTALL_HINT_KEY, null) === 'off') return;
+  if (document.querySelector('.sheet-backdrop')) return;
+  const steps = isIOS
+    ? [
+        ['share', 'Pulsa el botón <b>Compartir</b> de Safari (abajo en el iPhone, arriba en el iPad).'],
+        ['add', 'Desliza hacia abajo y elige <b>Añadir a pantalla de inicio</b>.'],
+        ['check', 'Pulsa <b>Añadir</b>. El icono de BingAPP aparecerá junto a tus apps.'],
+      ]
+    : [
+        ['more', 'Pulsa el menú <b>⋮</b> de Chrome, arriba a la derecha.'],
+        ['add', 'Elige <b>Añadir a pantalla de inicio</b> o <b>Instalar aplicación</b>.'],
+        ['check', 'Confirma con <b>Instalar</b>. El icono de BingAPP aparecerá junto a tus apps.'],
+      ];
+  const back = newSheet(true);
+  back.innerHTML = `
+    <div class="sheet fam-sheet install-sheet" role="dialog" aria-modal="true" aria-labelledby="install-title">
+      <span class="install-logo">${window.BingLogo?.svg?.(56) || ''}</span>
+      <h2 class="sheet-title" id="install-title">Añade BingAPP a tu pantalla de inicio</h2>
+      <p class="muted small">Así la abrirás como una app más, a pantalla completa y con un solo toque.</p>
+      <ol class="install-steps">
+        ${steps.map(([ic, text]) => `<li><span class="step-icon">${icon(ic, 20)}</span><span>${text}</span></li>`).join('')}
+      </ol>
+      <div class="install-footer">
+        <label class="no-more"><input type="checkbox" id="install-no-more" /> No mostrar más</label>
+        <button class="done-btn" type="button" id="install-ok">Aceptar</button>
+      </div>
+    </div>`;
+  back.querySelector('#install-ok').addEventListener('click', () => {
+    if (back.querySelector('#install-no-more').checked) write(INSTALL_HINT_KEY, 'off');
+    closeSheet();
+  });
+}
+
 const systemScheme = matchMedia('(prefers-color-scheme: light)');
 function applyDisplay(preferences) {
-  displayPrefs = {
-    ui: preferences.ui === 'omt' ? 'omt' : 'apple',
-    theme: ['auto', 'light', 'dark'].includes(preferences.theme) ? preferences.theme : 'auto',
-    bg: ['atardecer', 'noche', 'menta', 'glaciar'].includes(preferences.bg) ? preferences.bg : 'atardecer',
-  };
-  document.documentElement.dataset.ui = displayPrefs.ui;
-  document.documentElement.dataset.bg = displayPrefs.bg;
+  displayPrefs = { theme: ['auto', 'light', 'dark'].includes(preferences?.theme) ? preferences.theme : 'auto' };
+  document.documentElement.dataset.ui = 'apple';
   applyThemePreference();
 }
 function applyThemePreference() {
-  document.documentElement.dataset.theme = displayPrefs.theme === 'auto'
-    ? (systemScheme.matches ? 'light' : 'dark')
-    : displayPrefs.theme;
+  const theme = displayPrefs.theme === 'auto' ? (systemScheme.matches ? 'light' : 'dark') : displayPrefs.theme;
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f2f2f7' : '#000000');
 }
 systemScheme.addEventListener('change', () => {
   if (displayPrefs.theme === 'auto') applyThemePreference();
@@ -1050,12 +1262,14 @@ async function pullChat() {
   }
 }
 
-$('enter-btn').addEventListener('click',()=>{if(account&&meId){showApp();render();syncNow(true);}else if(account){showApp();chooseMember();syncNow(true);}else showLogin();});
-$('menu-btn').addEventListener('click',openMenu);document.addEventListener('click',e=>{if(!$('menu').contains(e.target)&&e.target!==$('menu-btn'))$('menu').hidden=true;});
+$('menu-btn').addEventListener('click',e=>{e.stopPropagation();openMenu();});document.addEventListener('click',e=>{if(!$('menu').hidden&&!e.target.closest('#menu'))closeMenu();});
 $('add-btn').addEventListener('click',addSheet);document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;trackLabel(tab);render();if(tab==='chat')pullChat();}));
 window.addEventListener('online',()=>{syncNow();flushChat();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();pullChat();}});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-iconLogo();applyDisplay(read(DISPLAY_KEY,{ui:'apple',theme:'auto',bg:'atardecer'}));
-if(account){if(meId&&data.members.some(m=>m.id===meId)){showApp();render();}else{showApp();chooseMember();}syncNow();}else{$('app').hidden=true;document.body.classList.add('booting');}
+iconLogo();applyDisplay(read(DISPLAY_KEY,{theme:'auto'}));
+// La app se prepara debajo de la pantalla de inicio (login, elegir quién eres o los planes) y la
+// pantalla de inicio se va sola, como en el resto de apps.
+if(account){if(meId&&data.members.some(m=>m.id===meId)){showApp();render();}else{showApp();chooseMember();}syncNow();}else showLogin();
+setTimeout(enterApp, SPLASH_HOLD_MS);
 updateUnread();
 let lastChatPoll=0;setInterval(()=>{if(!document.hidden)syncNow();},20000);setInterval(()=>{if(!document.hidden&&(tab==='chat'||Date.now()-lastChatPoll>=15000)){lastChatPoll=Date.now();pullChat();}},4000);

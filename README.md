@@ -2,15 +2,17 @@
 
 *by OmT Finance*
 
-Versión **0.1.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.2.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) privada para una cuadrilla de amigos: los planes con fecha, sitio, entradas, propuestas, gastos y chat, todo cifrado en el dispositivo.
 
 
 ## Estilo
 
-- **Estilo Apple por defecto**: fondo liso negro o gris claro, listas agrupadas con separadores, interruptores y botones de iOS, barra de material translúcido, colores del sistema y cifras en SF Pro Rounded (`html[data-ui="apple"]`, bloque al final de `styles.css`). El **estilo OmT** (opcional, en ⋯ → Opciones de visualización, `display.ui`, también en `boot.js` antes de pintar) cambia a fondos de color: **Atardecer**, **Noche**, **Menta** y **Glaciar**.
-- **Icono nuevo**: un ticket blanco con tres amigos sobre un degradado coral → naranja (`icons/icon.svg`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
+- **Mismo estilo que el resto de apps (0.2.0)**: solo estilo Apple (fondo liso negro o gris claro, listas agrupadas, barra de material translúcido, colores del sistema). No hay estilo OmT ni fondos de color; en ⋯ → **Opciones de visualización** solo se elige el **modo**: Oscuro, Claro o Automático (`bingapp:display`, aplicado también en `boot.js` antes de pintar).
+- **Icono**: una entrada en línea blanca con la cuadrilla (tres amigos) dentro, sobre un degradado coral #b4232f → #ff5e62 → #ff9966, como los iconos 2.0 de las demás apps (`icons/icon.svg`, mismas coordenadas en `logo.js`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
+- **Pantalla de inicio sin botón Entrar**: el icono aparece, se dibuja la entrada, salta la línea de corte, entran los tres amigos y lo recorre un brillo; después pasa sola a la app con la transición de cristal (`logo.css`, `enterApp` en `app.js`). En el móvil, sin instalar, sale el aviso para añadirla a la pantalla de inicio.
+- **Menú ⋯** con iconos de línea como en las demás apps, con **Instrucciones de uso** e **Información** al final.
 
 ## Funcionamiento
 
@@ -27,7 +29,7 @@ App web instalable (PWA) privada para una cuadrilla de amigos: los planes con fe
   - Entradas adjuntas (PDF o imagen, máximo 4 MB, cifradas).
   - *Quién lleva qué* y gastos.
   - Añadir al calendario (`.ics`) y compartir.
-- **Menú ⋯**: Mi perfil, Cuadrilla / invitar, Opciones de visualización, Exportar e Importar copia, Cerrar sesión.
+- **Menú ⋯**: Mi perfil, Cuadrilla e invitación, Opciones de visualización, Exportar e Importar copia, Instrucciones de uso, Información y Cerrar sesión. Sin sesión solo muestra Opciones de visualización, Instrucciones e Información (y no hay pestañas).
 
 ## Datos y cifrado
 

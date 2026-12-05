@@ -1,44 +1,54 @@
-/* Logo de BingAPP (logo.js). Entrada de ~1,2 s: icono, entrada girando, las tres caras
-   una a una y después un brillo en bucle. Solo se anima con BingLogo.svg(size, true). */
-.bl-logo { display: block; }
+/* Logo de BingAPP (logo.js) y pantalla de inicio, como el resto de apps 2.0.
+   Sin botón Entrar: el icono aparece, se dibuja la entrada, salta la línea de corte, entran los tres
+   amigos y lo recorre un brillo; luego la pantalla se vuelve cristal y deja ver la app. Si se cambian
+   los tiempos de .lg-shine, cambiar SHINE_DELAY_MS / SHINE_CYCLE_MS en app.js. */
+.logo-mark { display: block; }
+.logo-mark .lg-shine { opacity: 0; }
 
-.bl-anim .bl-tile {
-  transform-box: view-box;
-  transform-origin: 256px 256px;
-  animation: bl-tile .35s cubic-bezier(.2, 1.3, .4, 1) both;
-}
-.bl-anim .bl-ticket {
-  transform-box: view-box;
-  transform-origin: 256px 256px;
-  animation: bl-ticket .45s .15s cubic-bezier(.2, 1.35, .4, 1) both;
-}
-.bl-anim .bl-face {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: bl-face .3s cubic-bezier(.2, 1.6, .4, 1) both;
-}
-.bl-anim .bl-face1 { animation-delay: .55s; }
-.bl-anim .bl-face2 { animation-delay: .72s; }
-.bl-anim .bl-face3 { animation-delay: .89s; }
-.bl-anim .bl-shine {
-  transform-box: view-box;
-  transform-origin: 0 0;
-  animation: bl-shine 2.4s 1.2s ease-in-out infinite;
-}
+.splash .lg-tile { transform-box: fill-box; transform-origin: center; animation: lg-tile .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.splash .lg-ticket { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw .55s .2s cubic-bezier(.5, 0, .3, 1) forwards; }
+.splash .lg-perf { transform-box: fill-box; transform-origin: center; transform: scaleY(0); animation: lg-pop-y .35s .58s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+.splash .lg-p { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); animation: lg-pop .32s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.splash .lg-p1 { animation-delay: .62s; }
+.splash .lg-p2 { animation-delay: .74s; }
+.splash .lg-p3 { animation-delay: .86s; }
+.splash .lg-shine { animation: lg-shine 2.4s .9s ease-in-out infinite; }
+.splash .wordmark { animation: sp-word-in .4s .08s cubic-bezier(.2, .7, .2, 1) both; }
+.splash .sp-version { animation: fade-in .3s .1s ease both; }
 
-@keyframes bl-tile { from { transform: scale(.82); opacity: 0; } }
-@keyframes bl-ticket { from { transform: rotate(-28deg) scale(.6); opacity: 0; } }
-@keyframes bl-face { from { transform: scale(0); opacity: 0; } }
-@keyframes bl-shine {
+@keyframes lg-tile { from { transform: scale(.82); opacity: 0; } }
+@keyframes lg-draw { to { stroke-dashoffset: 0; } }
+@keyframes lg-pop-y { to { transform: scaleY(1); } }
+@keyframes lg-pop { to { transform: scale(1); } }
+@keyframes lg-shine {
   0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
   6% { opacity: 1; }
-  40% { transform: translateX(900px) skewX(-18deg); opacity: 1; }
-  41%, 100% { transform: translateX(900px) skewX(-18deg); opacity: 0; }
+  40% { transform: translateX(190px) skewX(-18deg); opacity: 1; }
+  41%, 100% { transform: translateX(190px) skewX(-18deg); opacity: 0; }
 }
+@keyframes sp-word-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Mientras se ve la pantalla de inicio, la app espera oculta debajo */
+body.booting { overflow: hidden; }
+body.booting .app { opacity: 0; visibility: hidden; }
+
+/* Entrada: la app solo se funde (un transform en .app movería la barra de abajo, que es fija);
+   el leve zoom va en main. La pantalla de inicio se vuelve cristal translúcido y desaparece. */
+body.entering .app { visibility: visible; animation: fade-in-app .6s ease forwards; }
+body.entering .app main { animation: app-in .6s ease forwards; }
+body.entering .splash { animation: splash-glass .7s ease forwards; pointer-events: none; }
+body.entering .sp-main { animation: splash-content .35s ease forwards; }
+@keyframes fade-in-app { from { opacity: 0; } to { opacity: 1; } }
+@keyframes app-in { from { transform: scale(.985); } to { transform: none; } }
+@keyframes splash-glass {
+  0% { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); background: transparent; }
+  35% { -webkit-backdrop-filter: blur(22px) saturate(130%); backdrop-filter: blur(22px) saturate(130%); background: color-mix(in srgb, var(--bg) 35%, transparent); opacity: 1; }
+  100% { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); background: transparent; opacity: 0; }
+}
+@keyframes splash-content { to { opacity: 0; transform: scale(1.04); filter: blur(6px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .bl-anim .bl-tile,
-  .bl-anim .bl-ticket,
-  .bl-anim .bl-face,
-  .bl-anim .bl-shine { animation: none; }
+  .splash .lg-tile, .splash .lg-ticket, .splash .lg-perf, .splash .lg-p, .splash .lg-shine,
+  .splash .wordmark, .splash .sp-version { animation: none; stroke-dashoffset: 0; transform: none; }
 }
