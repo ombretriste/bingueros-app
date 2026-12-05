@@ -1,5 +1,5 @@
 // Cambia la versión al modificar archivos para que los móviles descarguen la nueva versión
-const CACHE = 'bingapp-v0.3.3';
+const CACHE = 'bingapp-v0.3.4';
 const ASSETS = [
   './',
   'index.html',

@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.3.3** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.3.4** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -15,6 +15,8 @@ App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha
 - **Instrucciones de uso** en pantalla propia, con apartados desplegables, como en PayCTRL.
 
 ## Funcionamiento
+
+- **Altura de pantalla** (0.3.4): `html` con `height: 100%; min-height: 100lvh`, como el resto de apps. Sin ello, en el iPhone instalada, lo que va pegado abajo (versión del inicio, barra de pestañas) quedaba demasiado alto.
 
 - **Siempre en vertical**: el manifiesto pide `portrait` y la app llama a `screen.orientation.lock('portrait')` (Android con la app instalada). En iPhone una web no puede bloquear el giro: con el móvil en horizontal la app se tapa con el aviso «BingAPP se usa en vertical» (`boot.js`, clase `landscape-phone`).
 

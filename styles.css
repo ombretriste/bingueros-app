@@ -23,8 +23,12 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
-html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+/* Como en el resto de apps: html a toda la altura «grande» de la pantalla (100lvh). Sin esto, en el iPhone
+   con la app instalada el suelo de la página quedaba por encima de la zona de la rayita de inicio y todo
+   lo que va pegado abajo (versión de la pantalla de inicio, barra de pestañas) se veía demasiado alto. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-y: none; touch-action: manipulation; height: 100%; min-height: 100lvh; background: var(--bg); }
+html, body { margin: 0; color: var(--text); }
+body { min-height: 100%; min-height: 100lvh; background: var(--bg); }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
   font-size: 16px; line-height: 1.35; letter-spacing: -0.01em;
