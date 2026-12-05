@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.3.2';
+const APP_VERSION = '0.3.3';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -2077,6 +2077,11 @@ groups.forEach((g) => syncGroup(g));
 updateSwState();
 setTimeout(enterApp, SPLASH_HOLD_MS);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
+// Siempre en vertical. Android (app instalada) bloquea el giro con el manifiesto y con esto; iOS no deja
+// bloquearlo desde una web, así que allí, en horizontal, la app se tapa con el aviso de boot.js.
+const lockPortrait = () => { try { screen.orientation?.lock?.('portrait')?.catch?.(() => {}); } catch (_) { /* no se puede */ } };
+lockPortrait();
+document.addEventListener('pointerdown', lockPortrait, { once: true });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 window.addEventListener('online', () => groups.forEach((g) => syncGroup(g)));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && active) { syncGroup(active); updateSwState(); } });

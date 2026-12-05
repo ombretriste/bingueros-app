@@ -495,8 +495,12 @@ body.logged-out .toast, body.in-help .toast { bottom: calc(env(safe-area-inset-b
 
 /* ---------- Gira el móvil ---------- */
 .rotate-hint { display: none; }
-:root.landscape-phone .rotate-hint { position: fixed; z-index: 200; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--bg); font-size: 16px; }
-.rotate-hint span { font-size: 40px; transform: rotate(90deg); }
+:root.landscape-phone .rotate-hint { position: fixed; z-index: 300; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--bg); text-align: center; }
+:root.landscape-phone body { overflow: hidden; }
+.rotate-hint b { font-size: 20px; font-weight: 700; margin-top: 6px; }
+.rotate-hint p { font-size: 15px; color: var(--muted); }
+.rh-phone { width: 26px; height: 44px; margin-top: 10px; border: 2.5px solid var(--accent); border-radius: 7px; animation: rh-turn 2s ease-in-out infinite; }
+@keyframes rh-turn { 0%, 20% { transform: rotate(-90deg); } 55%, 100% { transform: rotate(0); } }
 
 @media (max-width: 380px) {
   .wm-name { font-size: 46px; }
@@ -526,9 +530,9 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
 .pb-main b { font-size: 16px; font-weight: 600; }
 .pb-main small { font-size: 13px; color: var(--text); opacity: .75; line-height: 1.35; }
 
-/* 0.3.2 — iPhone: la barra de abajo dejaba todo el margen del sistema (34 px) más 10 px bajo los iconos.
-   Como en Up to 40% y TaskCTRL: solo el 60 % del margen inferior y sin relleno extra, así los iconos
+/* 0.3.2/0.3.3 — iPhone: la barra de abajo dejaba todo el margen del sistema (34 px) más 10 px bajo los iconos.
+   Como en Up to 40%: solo la mitad del margen inferior (texto a ~17 px del borde) y sin relleno extra, así los iconos
    quedan más cerca del borde sin tocar la raya de inicio. */
-:root { --tab-h: calc(54px + env(safe-area-inset-bottom) * .6); }
-.tabbar { align-items: center; padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) * .6); }
+:root { --tab-h: calc(52px + env(safe-area-inset-bottom) * .5); }
+.tabbar { align-items: center; padding-top: 3px; padding-bottom: calc(env(safe-area-inset-bottom) * .5); }
 .tab-ic { height: 30px; }

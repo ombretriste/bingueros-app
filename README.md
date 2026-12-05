@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.3.2** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.3.3** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -11,10 +11,12 @@ App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha
 - **Como el resto de apps en estilo Apple**: tipografía del sistema (SF Pro), listas agrupadas, tarjetas lisas, barras de material translúcido y el coral de la app como acento. Solo se elige el **modo** (Oscuro, Claro o Automático) en ⋯ → Opciones de visualización; no hay estilo OmT.
 - **Icono**: una entrada en línea blanca con tres amigos sobre degradado coral (`icons/icon.svg`, mismas coordenadas en `logo.js`). Pantalla de inicio animada sin botón Entrar (`logo.css`, `enterApp`).
 - **Cabecera**: icono y nombre grande de la cuadrilla activa; los puntos de debajo indican en cuál estás cuando hay varias.
-- **Barra de abajo** (0.3.2: en iPhone solo usa el 60 % del margen inferior del sistema, como Up to 40% y TaskCTRL) con iconos de línea que se tiñen en la pestaña activa, y botón flotante **+ Nuevo plan / Nueva propuesta** encima, como en TripCTRL.
+- **Barra de abajo** (desde 0.3.3, en iPhone solo usa la mitad del margen inferior del sistema: los nombres quedan a ~17 px del borde, como en Up to 40%) con iconos de línea que se tiñen en la pestaña activa, y botón flotante **+ Nuevo plan / Nueva propuesta** encima, como en TripCTRL.
 - **Instrucciones de uso** en pantalla propia, con apartados desplegables, como en PayCTRL.
 
 ## Funcionamiento
+
+- **Siempre en vertical**: el manifiesto pide `portrait` y la app llama a `screen.orientation.lock('portrait')` (Android con la app instalada). En iPhone una web no puede bloquear el giro: con el móvil en horizontal la app se tapa con el aviso «BingAPP se usa en vertical» (`boot.js`, clase `landscape-phone`).
 
 - **Cuadrillas**: se entra o se crea una con su **nombre y contraseña** (sin clave de registro). Se puede estar en varias: ⋯ → Añadir otra cuadrilla, y se pasa de una a otra **deslizando la pantalla** o tocando el nombre de arriba. Cada cuadrilla tiene un **icono** compartido (foto, emoji o la inicial) en `data.info`.
 - **Perfil** por cuadrilla: nombre, color y **foto** (cuadrado JPEG de 192 px dentro de los datos cifrados) o emoji; si no hay nada, la **inicial** del nombre.
