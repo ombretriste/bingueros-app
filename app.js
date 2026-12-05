@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.3.1';
+const APP_VERSION = '0.3.2';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 

@@ -525,3 +525,10 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
 .pb-main span { display: flex; flex-direction: column; gap: 2px; }
 .pb-main b { font-size: 16px; font-weight: 600; }
 .pb-main small { font-size: 13px; color: var(--text); opacity: .75; line-height: 1.35; }
+
+/* 0.3.2 — iPhone: la barra de abajo dejaba todo el margen del sistema (34 px) más 10 px bajo los iconos.
+   Como en Up to 40% y TaskCTRL: solo el 60 % del margen inferior y sin relleno extra, así los iconos
+   quedan más cerca del borde sin tocar la raya de inicio. */
+:root { --tab-h: calc(54px + env(safe-area-inset-bottom) * .6); }
+.tabbar { align-items: center; padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) * .6); }
+.tab-ic { height: 30px; }
