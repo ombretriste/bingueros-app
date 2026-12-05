@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>BingAPP · Planes de cuadrilla</title>
-  <meta name="description" content="Planes, propuestas, chat y gastos para tu cuadrilla de amigos." />
+  <meta name="description" content="Planes, propuestas, chat y gastos para tus cuadrillas de amigos." />
   <meta name="theme-color" content="#000000" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="logo.css" />
   <script src="boot.js"></script>
   <script src="logo.js"></script>
+  <script src="remind.js"></script>
 </head>
 <body class="booting">
   <!-- Pantalla de inicio: sin botón Entrar, pasa sola a la app (app.js, enterApp) -->
@@ -25,18 +26,37 @@
     <div class="sp-main"><span class="logo-slot" data-logo="132"></span><div class="wordmark"><span class="wm-name">Bing<b>APP</b></span><span class="wm-by">by OmT Finance</span></div></div>
     <p class="sp-version" id="app-version"></p>
   </section>
+
   <div id="app" class="app">
-    <header class="topbar"><div class="brand-wrap"><span class="logo-slot" data-logo="30"></span><span class="brand">Bing<b>APP</b></span><span id="group-label" class="group-label"></span></div>
-      <button id="menu-btn" class="icon-btn" type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg></button></header>
-    <main id="main-content" tabindex="-1"><section id="view" aria-live="polite"></section></main>
-    <nav class="tabbar" aria-label="Secciones">
-      <button class="tab-btn active" data-tab="planes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg>Planes</button>
-      <button class="tab-btn" data-tab="propuestas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 12l-9 8.5L3 12z"/><path d="M12 8.5v5M12 16.5h.01"/></svg>Propuestas</button>
-      <button class="tab-btn chat-tab" data-tab="chat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 4v-4.1A2.5 2.5 0 0 1 4 14.5z"/><path d="M8 8h8M8 12h5"/></svg>Chat<i id="unread-dot" hidden></i></button>
-      <button class="tab-btn" data-tab="cuadrilla" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19zM16 5.5a3 3 0 0 1 0 5.8M16 14h.7a3.8 3.8 0 0 1 3.8 3.8V19h-4"/></svg>Cuadrilla</button>
-      <button id="add-btn" class="add-btn" type="button" aria-label="Crear plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <header class="topbar">
+      <button id="back-btn" class="icon-btn back-btn" type="button" aria-label="Volver" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <!-- Con sesión: la cuadrilla activa (icono + nombre grande). Sin sesión: la marca. -->
+      <button id="group-btn" class="group-btn" type="button" aria-label="Cambiar de cuadrilla" hidden></button>
+      <div id="brand" class="brand-wrap"><span class="logo-slot" data-logo="30"></span><span class="brand">Bing<b>APP</b></span></div>
+      <span id="screen-title" class="screen-title" hidden></span>
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg>
+      </button>
+    </header>
+    <div id="group-dots" class="group-dots" hidden></div>
+
+    <main id="view" tabindex="-1"></main>
+
+    <button id="add-btn" class="add-btn" type="button" hidden>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span id="add-label">Nuevo plan</span>
+    </button>
+
+    <nav id="tabbar" class="tabbar" aria-label="Secciones" hidden>
+      <button class="tab-btn active" data-tab="planes" type="button"><span class="tab-ic" data-ic="planes"></span><span>Planes</span></button>
+      <button class="tab-btn" data-tab="propuestas" type="button"><span class="tab-ic" data-ic="propuestas"></span><span>Propuestas</span><i class="badge" id="vote-badge" hidden></i></button>
+      <button class="tab-btn" data-tab="chat" type="button"><span class="tab-ic" data-ic="chat"></span><span>Chat</span><i class="badge" id="unread-badge" hidden></i></button>
+      <button class="tab-btn" data-tab="cuadrilla" type="button"><span class="tab-ic" data-ic="cuadrilla"></span><span>Cuadrilla</span></button>
     </nav>
   </div>
+
   <div class="rotate-hint" aria-hidden="true"><span>▯</span><p>Gira el móvil a vertical</p></div>
   <div id="menu" class="menu" role="menu" hidden></div>
   <input type="file" id="import-input" accept=".json,application/json" hidden />

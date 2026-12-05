@@ -3,7 +3,7 @@
 //
 //   GET  /api/sync -> { configured, vars }  (comprobación)
 //   POST /api/sync { action, group, auth, ... }
-//     register  { invite }          -> { rev: 0 } | 403 invite | 409 exists
+//     register                      -> { rev: 0 } | 409 exists | 429 too-many (sin clave de registro)
 //     pull                          -> { rev, blob, at }
 //     push      { blob, baseRev }   -> { rev } | 409 { error: 'conflict', rev }
 //     chat-send { msg }             -> { seq }
@@ -16,7 +16,6 @@
 // calculados en el dispositivo. El servidor solo guarda el SHA-256 de `auth`.
 // Almacenamiento: Upstash Redis (integración de Vercel), vía su API REST. Las claves empiezan por
 // «bing:», así que puede compartir base de datos con las otras apps sin mezclarse.
-// La clave de registro es la misma que la de TaskCTRL.
 
 // Variables de la base de datos. Al conectar Upstash a un segundo proyecto, Vercel puede ponerles
 // un prefijo propio (p. ej. NOMINAS_KV_REST_API_URL o STORAGE_REST_API_URL), así que se busca
@@ -45,10 +44,7 @@ const MAX_FAILS = 10;          // intentos fallidos de contraseña…
 const FAIL_WINDOW_S = 15 * 60; // …por cada 15 minutos
 const HEX64 = /^[a-f0-9]{64}$/;
 const ATT_ID = /^[a-z0-9]{8,32}$/;
-// Clave de registro para crear cuentas nuevas. Se guarda solo su SHA-256; se puede cambiar
-// sin tocar el código con la variable de entorno SIGNUP_CODE (texto) en Vercel.
-const SIGNUP_CODE_SHA256 = 'ac1d2e03863dfb13990eb55aff6af1041c1b837f64c9f9fd5926bc7347c5c3db';
-const MAX_SIGNUP_FAILS = 10; // intentos de clave de registro incorrecta por IP cada 15 min
+const MAX_SIGNUPS = 10; // cuadrillas nuevas por IP y hora
 
 // Escritura condicionada a la revisión: evita pisar cambios de otro dispositivo.
 const PUSH_SCRIPT = `
@@ -146,19 +142,15 @@ module.exports = async (req, res) => {
     const verifier = await sha256hex(auth);
 
     if (action === 'register') {
-      // Límite por IP para que la clave de registro no se pueda adivinar probando.
+      // Crear una cuadrilla solo pide su nombre y su contraseña (sin clave de registro). Para que no se
+      // puedan crear cuadrillas en masa, hay un límite por IP.
       const ip = String(req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip'] || 'desconocida').split(',')[0].trim();
-      const ipKey = `bing:signupfail:${await sha256hex(ip)}`;
-      if ((Number(await redis('GET', ipKey)) || 0) >= MAX_SIGNUP_FAILS) return res.status(429).json({ error: 'too-many' });
-      const expected = process.env.SIGNUP_CODE ? await sha256hex(process.env.SIGNUP_CODE) : SIGNUP_CODE_SHA256;
-      const given = await sha256hex(String(body.invite ?? '').trim());
-      if (!sameHex(given, expected)) {
-        await redis('INCR', ipKey);
-        await redis('EXPIRE', ipKey, FAIL_WINDOW_S);
-        return res.status(403).json({ error: 'invite' });
-      }
+      const ipKey = `bing:signup:${await sha256hex(ip)}`;
+      if ((Number(await redis('GET', ipKey)) || 0) >= MAX_SIGNUPS) return res.status(429).json({ error: 'too-many' });
       const created = await redis('HSETNX', key, 'verifier', verifier);
       if (!created) return res.status(409).json({ error: 'exists' });
+      await redis('INCR', ipKey);
+      await redis('EXPIRE', ipKey, 3600);
       await redis('HSET', key, 'rev', 0, 'created', Date.now());
       return res.status(200).json({ rev: 0 });
     }

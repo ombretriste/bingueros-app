@@ -2,73 +2,51 @@
 
 *by OmT Finance*
 
-Versión **0.2.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.3.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
-App web instalable (PWA) privada para una cuadrilla de amigos: los planes con fecha, sitio, entradas, propuestas, gastos y chat, todo cifrado en el dispositivo.
-
+App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
 ## Estilo
 
-- **Mismo estilo que el resto de apps (0.2.0)**: solo estilo Apple (fondo liso negro o gris claro, listas agrupadas, barra de material translúcido, colores del sistema). No hay estilo OmT ni fondos de color; en ⋯ → **Opciones de visualización** solo se elige el **modo**: Oscuro, Claro o Automático (`bingapp:display`, aplicado también en `boot.js` antes de pintar).
-- **Icono**: una entrada en línea blanca con la cuadrilla (tres amigos) dentro, sobre un degradado coral #b4232f → #ff5e62 → #ff9966, como los iconos 2.0 de las demás apps (`icons/icon.svg`, mismas coordenadas en `logo.js`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
-- **Pantalla de inicio sin botón Entrar**: el icono aparece, se dibuja la entrada, salta la línea de corte, entran los tres amigos y lo recorre un brillo; después pasa sola a la app con la transición de cristal (`logo.css`, `enterApp` en `app.js`). En el móvil, sin instalar, sale el aviso para añadirla a la pantalla de inicio.
-- **Barra de arriba (0.2.1)**: el logo y el nombre van unos píxeles más abajo para quedar fuera de la franja que iOS difumina bajo la hora en la app instalada (misma altura de barra).
-- **Menú ⋯** con iconos de línea como en las demás apps, con **Instrucciones de uso** e **Información** al final.
+- **Como el resto de apps en estilo Apple**: tipografía del sistema (SF Pro), listas agrupadas, tarjetas lisas, barras de material translúcido y el coral de la app como acento. Solo se elige el **modo** (Oscuro, Claro o Automático) en ⋯ → Opciones de visualización; no hay estilo OmT.
+- **Icono**: una entrada en línea blanca con tres amigos sobre degradado coral (`icons/icon.svg`, mismas coordenadas en `logo.js`). Pantalla de inicio animada sin botón Entrar (`logo.css`, `enterApp`).
+- **Cabecera**: icono y nombre grande de la cuadrilla activa; los puntos de debajo indican en cuál estás cuando hay varias.
+- **Barra de abajo** con iconos de línea que se tiñen en la pestaña activa, y botón flotante **+ Nuevo plan / Nueva propuesta** encima, como en TripCTRL.
+- **Instrucciones de uso** en pantalla propia, con apartados desplegables, como en PayCTRL.
 
 ## Funcionamiento
 
-- Al abrir, la cuadrilla se **crea o se entra** con nombre y contraseña compartidos. Crearla pide la clave de registro de las apps OmT.
-- Al entrar, cada uno elige quién es: nombre, emoji y color.
-- **Pestañas**:
-  - **Planes**: resumen con la cuenta atrás al próximo plan y la lista por *Esta semana*, *Este mes*, *Más adelante* y *Sin fecha*. Los pasados quedan en *Ya vividos*.
-  - **Propuestas**: opciones de fecha votables tipo Doodle, con *Me apunto* y *Convertir en plan*.
-  - **Chat**: general y un hilo por plan, con contador de no leídos.
-  - **Cuadrilla**: miembros y bote de gastos, con quién debe a quién.
-- **Detalle de plan**:
-  - Fecha, hora y lugar. El lugar se pega desde Google Maps o Apple Maps, y el enlace se guarda junto a él.
-  - Notas y asistencia *Voy* / *Quizá* / *No voy*, con la lista de *Faltan por responder*.
-  - Entradas adjuntas (PDF o imagen, máximo 4 MB, cifradas).
-  - *Quién lleva qué* y gastos.
-  - Añadir al calendario (`.ics`) y compartir.
-- **Menú ⋯**: Mi perfil, Cuadrilla e invitación, Opciones de visualización, Exportar e Importar copia, Instrucciones de uso, Información y Cerrar sesión. Sin sesión solo muestra Opciones de visualización, Instrucciones e Información (y no hay pestañas).
+- **Cuadrillas**: se entra o se crea una con su **nombre y contraseña** (sin clave de registro). Se puede estar en varias: ⋯ → Añadir otra cuadrilla, y se pasa de una a otra **deslizando la pantalla** o tocando el nombre de arriba. Cada cuadrilla tiene un **icono** compartido (foto, emoji o la inicial) en `data.info`.
+- **Perfil** por cuadrilla: nombre, color y **foto** (cuadrado JPEG de 192 px dentro de los datos cifrados) o emoji; si no hay nada, la **inicial** del nombre.
+- **Planes**: tarjeta llamativa del **próximo plan** con cuenta atrás; al tocarla, un **resumen emergente** con fecha, lugar, quién va y «¿Vas?». Debajo, *Esta semana*, *Este mes*, *Más adelante*, *Sin fecha* y *Ya vividos*.
+- **Crear o editar** un plan o propuesta es un **asistente paso a paso** (tipo, nombre, cuándo, dónde, notas) que acaba en un **resumen** donde se puede cambiar cada dato.
+- **Propuestas**: varias fechas con votos (barra proporcional) y **Confirmar plan** eligiendo la fecha.
+- **Detalle del plan**: lugar (enlace de Google/Apple Maps), Voy/Quizá/No voy, **entradas, fotos y PDF** (las fotos se reducen a 2000 px y se cifran; se ven en un **visor emergente con pantalla completa**), quién lleva qué, gastos y chat del plan.
+- **Chat** por cuadrilla, con no leídos en la pestaña y en la lista de cuadrillas.
+
+## Avisos push (`api/push.js`)
+
+Como en TaskCTRL: el servidor no conoce los planes ni los mensajes. Los push llegan **vacíos**; el service worker pregunta qué ha pasado (`inbox`), descarga y **descifra en el móvil** lo que toque (con la clave guardada en IndexedDB `bingapp-sw`) y compone el aviso.
+
+- **Planes, propuestas, planes confirmados y mensajes**: al crear algo, la app llama a `notify` y el servidor avisa al resto de dispositivos de la cuadrilla (sin cron).
+- **Recordatorios** (`remind.js`, compartido por la app y el service worker): la víspera a las 20:00 y el mismo día 2 h antes (o a las 10:00). La app sube solo las horas (`schedule`); hace falta un **cron externo** cada 5 minutos que abra `https://bingueros-app.vercel.app/api/push?run` (cron-job.org, como TaskCTRL y RandomIt). `GET /api/push` dice cuántos dispositivos hay y la última ejecución (`lastRun`).
+- En el iPhone solo funcionan con la app añadida a la pantalla de inicio.
 
 ## Datos y cifrado
 
-Todo se cifra en el dispositivo (PBKDF2 + AES-256-GCM) con la contraseña de la cuadrilla antes de subirse a `api/sync`. El servidor (Upstash Redis, claves `bing:`) solo guarda bloques ilegibles:
+Todo se cifra en el dispositivo (PBKDF2 + AES-256-GCM) con la contraseña de cada cuadrilla antes de subirse a `api/sync`. El servidor (Upstash Redis, claves `bing:`) solo guarda bloques ilegibles: planes y miembros (fusión plan a plan; asistencia y votos por persona), los últimos 3000 mensajes y los adjuntos troceados.
 
-- **Planes**: se fusionan plan a plan, y la asistencia y los votos se fusionan por persona.
-- **Chat**: los últimos 3000 mensajes.
-- **Adjuntos**: troceados y cifrados.
-
-La caché local vive en `localStorage` con la clave `bingapp:v1`.
+En el dispositivo: `bingapp:groups` (cuadrillas), `bingapp:active` y, por cuadrilla, `bingapp:g:<hash>:data|chat|me|chatSeq|chatRead|queue`. La 0.2 se migra sola.
 
 ## Puesta en marcha
 
-1. Importa el repositorio en [Vercel](https://vercel.com/new) con el preset **Other** (sin comando de compilación).
-2. En el proyecto de Vercel → **Storage**, conecta la base de datos **Upstash Redis** (puede ser la misma de las otras apps OmT: aquí todas las claves empiezan por `bing:`). Vuelve a desplegar.
-3. Comprueba abriendo `https://<tu-app>.vercel.app/api/sync`: debe decir `"configured": true`. Tras conectar la base hay que volver a desplegar (Deployments → ⋯ → Redeploy).
-4. Opcional: añade la variable `SIGNUP_CODE` para que crear una cuadrilla pida ese código.
+1. Proyecto de Vercel importado del repositorio (sin compilación) y **Upstash Redis** conectado en Storage; tras conectarlo, volver a desplegar. `GET /api/sync` y `/api/push` deben decir `"configured": true`.
+2. Cron externo para los recordatorios (ver arriba).
 
 ## Seguridad
 
-- **Política de seguridad (CSP) y cabeceras** en `vercel.json`, como en las demás apps de OmT: solo se ejecuta código de la propia app (nada en línea), solo se conecta a su propio servidor, no se puede incrustar en otra web (`frame-ancestors 'none'`), `nosniff`, `no-referrer` y sin permiso de cámara, micrófono ni ubicación.
-
-## Analítica
-
-Vercel Web Analytics (se activa en la pestaña Analytics del proyecto de Vercel, sin cookies). La app es una sola página, así que cada función se cuenta como una página virtual con `track()` en `app.js`. Solo se envía el nombre de la función, nunca datos de la app, y `beforeSend` (en `index.html`) quita de la dirección lo que va tras `?` o `#`.
+CSP y cabeceras en `vercel.json`: solo código propio, conexiones solo a su servidor, `frame-src blob:` para ver los PDF, sin incrustar en otras webs. Crear cuadrillas está limitado a 10 por IP y hora; las contraseñas incorrectas, a 10 cada 15 minutos.
 
 ## Desarrollo
 
-Sitio estático sin dependencias ni paso de compilación:
-
-```bash
-python3 -m http.server 8000
-```
-
-Al cambiar archivos, sube `APP_VERSION` en `app.js`, la línea de versión de este README y la versión de `CACHE` en `sw.js`.
-
-## Ideas para próximas versiones
-
-- **Avisos push**: nuevo plan, mensajes y recordatorio la víspera.
-- **Álbum de fotos** por plan.
-- **Encuestas rápidas** en el chat.
+Sitio estático sin dependencias. Al cambiar archivos, sube `APP_VERSION` en `app.js`, la versión de este README y `CACHE` en `sw.js`.
