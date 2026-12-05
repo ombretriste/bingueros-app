@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es" data-ui="apple" data-theme="dark" data-bg="atardecer">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>BingAPP · Planes de cuadrilla</title>
+  <meta name="description" content="Planes, propuestas, chat y gastos para tu cuadrilla de amigos." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BingAPP" />
+  <meta name="color-scheme" content="dark light" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="logo.css" />
+  <script src="boot.js"></script>
+  <script src="logo.js"></script>
+</head>
+<body class="booting">
+  <section id="splash" class="splash" aria-label="BingAPP">
+    <div class="sp-main"><span class="logo-slot" data-logo="132"></span><div class="wordmark"><span class="wm-name">Bing<b>APP</b></span><span class="wm-by">by OmT Finance</span></div>
+      <button id="enter-btn" class="primary-btn enter-btn" type="button">Entrar</button>
+    </div><p class="sp-version" id="app-version"></p>
+  </section>
+  <div id="app" class="app" hidden>
+    <header class="topbar"><div class="brand-wrap"><span class="logo-slot" data-logo="30"></span><span class="brand">Bing<b>APP</b></span><span id="group-label" class="group-label"></span></div>
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></header>
+    <main id="main-content" tabindex="-1"><section id="view" aria-live="polite"></section></main>
+    <nav class="tabbar" aria-label="Secciones">
+      <button class="tab-btn active" data-tab="planes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg>Planes</button>
+      <button class="tab-btn" data-tab="propuestas" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 12l-9 8.5L3 12z"/><path d="M12 8.5v5M12 16.5h.01"/></svg>Propuestas</button>
+      <button class="tab-btn chat-tab" data-tab="chat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 4v-4.1A2.5 2.5 0 0 1 4 14.5z"/><path d="M8 8h8M8 12h5"/></svg>Chat<i id="unread-dot" hidden></i></button>
+      <button class="tab-btn" data-tab="cuadrilla" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19zM16 5.5a3 3 0 0 1 0 5.8M16 14h.7a3.8 3.8 0 0 1 3.8 3.8V19h-4"/></svg>Cuadrilla</button>
+      <button id="add-btn" class="add-btn" type="button" aria-label="Crear plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </nav>
+  </div>
+  <div class="rotate-hint" aria-hidden="true"><span>▯</span><p>Gira el móvil a vertical</p></div>
+  <div id="menu" class="menu" role="menu" hidden></div>
+  <input type="file" id="import-input" accept=".json,application/json" hidden />
+  <script defer src="/_vercel/insights/script.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

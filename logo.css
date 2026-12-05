@@ -1,0 +1,44 @@
+/* Logo de BingAPP (logo.js). Entrada de ~1,2 s: icono, entrada girando, las tres caras
+   una a una y después un brillo en bucle. Solo se anima con BingLogo.svg(size, true). */
+.bl-logo { display: block; }
+
+.bl-anim .bl-tile {
+  transform-box: view-box;
+  transform-origin: 256px 256px;
+  animation: bl-tile .35s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.bl-anim .bl-ticket {
+  transform-box: view-box;
+  transform-origin: 256px 256px;
+  animation: bl-ticket .45s .15s cubic-bezier(.2, 1.35, .4, 1) both;
+}
+.bl-anim .bl-face {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bl-face .3s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.bl-anim .bl-face1 { animation-delay: .55s; }
+.bl-anim .bl-face2 { animation-delay: .72s; }
+.bl-anim .bl-face3 { animation-delay: .89s; }
+.bl-anim .bl-shine {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  animation: bl-shine 2.4s 1.2s ease-in-out infinite;
+}
+
+@keyframes bl-tile { from { transform: scale(.82); opacity: 0; } }
+@keyframes bl-ticket { from { transform: rotate(-28deg) scale(.6); opacity: 0; } }
+@keyframes bl-face { from { transform: scale(0); opacity: 0; } }
+@keyframes bl-shine {
+  0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
+  6% { opacity: 1; }
+  40% { transform: translateX(900px) skewX(-18deg); opacity: 1; }
+  41%, 100% { transform: translateX(900px) skewX(-18deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-anim .bl-tile,
+  .bl-anim .bl-ticket,
+  .bl-anim .bl-face,
+  .bl-anim .bl-shine { animation: none; }
+}
