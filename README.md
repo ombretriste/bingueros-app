@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.3.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.3.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -30,6 +30,7 @@ Como en TaskCTRL: el servidor no conoce los planes ni los mensajes. Los push lle
 
 - **Planes, propuestas, planes confirmados y mensajes**: al crear algo, la app llama a `notify` y el servidor avisa al resto de dispositivos de la cuadrilla (sin cron).
 - **Recordatorios** (`remind.js`, compartido por la app y el service worker): la víspera a las 20:00 y el mismo día 2 h antes (o a las 10:00). La app sube solo las horas (`schedule`); hace falta un **cron externo** cada 5 minutos que abra `https://bingueros-app.vercel.app/api/push?run` (cron-job.org, como TaskCTRL y RandomIt). `GET /api/push` dice cuántos dispositivos hay y la última ejecución (`lastRun`).
+- Se activan con la **campana** de arriba (o ⋯ › Avisos); mientras estén apagados, Planes muestra un aviso para activarlos (se puede cerrar). La campana lleva un punto si están apagados.
 - En el iPhone solo funcionan con la app añadida a la pantalla de inicio.
 
 ## Datos y cifrado

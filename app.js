@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.1';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -257,6 +257,8 @@ function updateChrome() {
   $('brand').hidden = logged && !help ? true : help;
   $('group-btn').hidden = !logged || help;
   $('back-btn').hidden = !help;
+  $('bell-btn').hidden = !logged || help;
+  $('bell-btn').classList.toggle('off', !pushPrefs.on);
   $('screen-title').hidden = !help;
   if (help) $('screen-title').textContent = 'Instrucciones de uso';
   if (logged && !help) {
@@ -313,6 +315,7 @@ function go(nextTab) {
 document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('add-btn').addEventListener('click', () => planWizard(null, tab === 'propuestas' ? 'proposal' : 'plan'));
 $('group-btn').addEventListener('click', () => groupSwitcher());
+$('bell-btn').addEventListener('click', () => pushSheet());
 $('back-btn').addEventListener('click', () => { screenMode = null; render(); window.scrollTo(0, 0); });
 
 // ---------- Cambiar de cuadrilla (deslizando o desde la cabecera) ----------
@@ -661,7 +664,8 @@ function renderPlans(host) {
   } else {
     hero = `<section class="empty-hero"><span class="eh-emoji">🗓️</span><h2>¿Qué hacemos?</h2><p class="muted">No hay planes a la vista. Pulsa <b>Nuevo plan</b> y pon la primera idea sobre la mesa.</p></section>`;
   }
-  host.innerHTML = `${hero}
+  const askPush = !pushPrefs.on && !read('bingapp:pushHint', false);
+  host.innerHTML = `${askPush ? `<div class="push-banner"><button type="button" class="pb-main" data-push>${icon('bell', 22)}<span><b>Activa los avisos</b><small>Planes nuevos, mensajes y recordatorios, para que no se te pase nada</small></span></button><button type="button" class="round-btn ghost" data-push-x aria-label="Ahora no">${icon('close', 16)}</button></div>` : ''}${hero}
     <div class="stats">
       <div class="stat"><span>Este mes</span><b>${month}</b></div>
       <button class="stat" type="button" data-go="propuestas"><span>Propuestas</span><b>${proposals}</b></button>
@@ -671,6 +675,8 @@ function renderPlans(host) {
     ${past.length ? `<details class="past"><summary><span>Ya vividos · ${past.length}</span>${icon('down', 16)}</summary><div class="list">${past.map(planRow).join('')}</div></details>` : ''}
     <div class="bottom-space"></div>`;
   host.querySelector('[data-next]')?.addEventListener('click', () => nextPlanPopup(next));
+  host.querySelector('[data-push]')?.addEventListener('click', pushSheet);
+  host.querySelector('[data-push-x]')?.addEventListener('click', () => { write('bingapp:pushHint', true); render(); });
   host.querySelector('[data-go]')?.addEventListener('click', () => go('propuestas'));
   wirePlanRows(host);
 }
@@ -1832,8 +1838,9 @@ function pushSheet() {
       draw(true);
       try { await enablePush(); toast('Avisos activados'); } catch (e) { toast(e.userMessage || 'No se pudieron activar los avisos'); console.warn(e); }
       draw();
+      render();
     });
-    back.querySelector('[data-off]')?.addEventListener('click', async () => { await disablePush(); draw(); toast('Avisos desactivados'); });
+    back.querySelector('[data-off]')?.addEventListener('click', async () => { await disablePush(); draw(); render(); toast('Avisos desactivados'); });
     back.querySelector('[data-test]')?.addEventListener('click', async () => {
       try { await pushApi('test'); toast('Aviso de prueba enviado'); } catch (_) { toast('No se pudo enviar. Prueba a desactivar y activar.'); }
     });

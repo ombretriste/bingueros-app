@@ -516,3 +516,12 @@ body.logged-out .toast, body.in-help .toast { bottom: calc(env(safe-area-inset-b
 .done-btn, .ghost-btn { white-space: nowrap; }
 .toast { bottom: calc(var(--tab-h) + 82px); }
 body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); }
+
+/* Campana de avisos (arriba) y aviso para activarlos en Planes */
+.bell-btn { position: relative; }
+.bell-btn.off::after { content: ""; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--surface); }
+.push-banner { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; padding: 4px 6px 4px 4px; border-radius: var(--radius); background: var(--accent-soft); }
+.pb-main { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px; text-align: left; color: var(--accent); }
+.pb-main span { display: flex; flex-direction: column; gap: 2px; }
+.pb-main b { font-size: 16px; font-weight: 600; }
+.pb-main small { font-size: 13px; color: var(--text); opacity: .75; line-height: 1.35; }
