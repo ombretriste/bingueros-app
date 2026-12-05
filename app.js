@@ -1,7 +1,7 @@
 'use strict';
 
 // BingAPP: interfaz y datos locales; el contenido sincronizado siempre viaja cifrado.
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.2.1';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) {} };
 const trackLabel = (label) => track(`/${label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 const STORAGE_KEY = 'bingapp:v1';

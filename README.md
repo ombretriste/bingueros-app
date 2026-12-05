@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.2.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
+Versión **0.2.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.1.1); las novedades, el del medio (0.2.0).
 
 App web instalable (PWA) privada para una cuadrilla de amigos: los planes con fecha, sitio, entradas, propuestas, gastos y chat, todo cifrado en el dispositivo.
 
@@ -12,6 +12,7 @@ App web instalable (PWA) privada para una cuadrilla de amigos: los planes con fe
 - **Mismo estilo que el resto de apps (0.2.0)**: solo estilo Apple (fondo liso negro o gris claro, listas agrupadas, barra de material translúcido, colores del sistema). No hay estilo OmT ni fondos de color; en ⋯ → **Opciones de visualización** solo se elige el **modo**: Oscuro, Claro o Automático (`bingapp:display`, aplicado también en `boot.js` antes de pintar).
 - **Icono**: una entrada en línea blanca con la cuadrilla (tres amigos) dentro, sobre un degradado coral #b4232f → #ff5e62 → #ff9966, como los iconos 2.0 de las demás apps (`icons/icon.svg`, mismas coordenadas en `logo.js`; PNG con `qlmanage -t -s 512` + `sips`, el maskable con el dibujo al 80 %).
 - **Pantalla de inicio sin botón Entrar**: el icono aparece, se dibuja la entrada, salta la línea de corte, entran los tres amigos y lo recorre un brillo; después pasa sola a la app con la transición de cristal (`logo.css`, `enterApp` en `app.js`). En el móvil, sin instalar, sale el aviso para añadirla a la pantalla de inicio.
+- **Barra de arriba (0.2.1)**: el logo y el nombre van unos píxeles más abajo para quedar fuera de la franja que iOS difumina bajo la hora en la app instalada (misma altura de barra).
 - **Menú ⋯** con iconos de línea como en las demás apps, con **Instrucciones de uso** e **Información** al final.
 
 ## Funcionamiento

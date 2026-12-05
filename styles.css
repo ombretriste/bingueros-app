@@ -83,3 +83,9 @@
 /* Sin sesión (entrar o crear cuadrilla) no hay pestañas ni botón +: aún no hay nada que ver */
 body.logged-out .tabbar { display: none; }
 .welcome-mark { display: inline-flex; }
+
+/* 0.2.1 — iPhone con la app instalada: iOS difumina una franja justo debajo de la barra de estado
+   (hora, batería) y el nombre quedaba dentro, «difuminado». Misma altura de barra, pero el logo y el
+   nombre bajan unos 5 px (texto a ~21 px de la hora, fuera de la franja), como en el resto de apps. */
+.topbar { padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 6px; }
+.topbar .brand { line-height: 1.2; }
