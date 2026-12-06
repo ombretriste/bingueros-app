@@ -590,3 +590,8 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
 .vz-ctl[hidden] { display: none; }
 .vz-ctl .round-btn { font-size: 20px; line-height: 1; color: var(--accent); }
 .vz-val { min-width: 44px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 0.5.1: hojas con cabecera fija fuera del desplazamiento (la barra de scroll ya no pasa bajo la cabecera) ---------- */
+.sheet:has(> .sheet-head) { display: flex; flex-direction: column; overflow: hidden; }
+.sheet:has(> .sheet-head) > .sheet-head { position: static; flex: none; }
+.sheet:has(> .sheet-head) > .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px 10px; }

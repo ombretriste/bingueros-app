@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -1264,9 +1264,9 @@ function expenseSheet(plan, expId, onDone) {
     }));
     back.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
       st.mode = b.dataset.mode;
-      const top = back.querySelector('.sheet').scrollTop;
+      const top = back.querySelector('.sheet-body').scrollTop;
       draw();
-      back.querySelector('.sheet').scrollTop = top;
+      back.querySelector('.sheet-body').scrollTop = top;
     }));
     back.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => {
       st.split = b.dataset.split;
@@ -1275,9 +1275,9 @@ function expenseSheet(plan, expId, onDone) {
         const ids = [...st.between];
         if (amount && ids.length) for (const id of ids) st.shares[id] = String(r2(amount / ids.length));
       }
-      const top = back.querySelector('.sheet').scrollTop;
+      const top = back.querySelector('.sheet-body').scrollTop;
       draw();
-      back.querySelector('.sheet').scrollTop = top;
+      back.querySelector('.sheet-body').scrollTop = top;
     }));
     back.querySelectorAll('[data-between]').forEach((i) => i.addEventListener('change', () => {
       if (i.checked) st.between.add(i.dataset.between); else st.between.delete(i.dataset.between);

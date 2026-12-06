@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.5.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.5.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -12,6 +12,7 @@ App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha
 - **Icono**: una entrada en línea blanca con tres amigos sobre degradado coral (`icons/icon.svg`, mismas coordenadas en `logo.js`). Pantalla de inicio animada sin botón Entrar (`logo.css`, `enterApp`).
 - **Cabecera**: icono y nombre grande de la cuadrilla activa; los puntos de debajo indican en cuál estás cuando hay varias.
 - **Barra de abajo** (desde 0.3.3, en iPhone solo usa la mitad del margen inferior del sistema: los nombres quedan a ~17 px del borde, como en Up to 40%) con iconos de línea que se tiñen en la pestaña activa, y botón flotante **+ Nuevo plan / Nueva propuesta** encima, como en TripCTRL.
+- **Hojas** (plan, gasto, perfil…): desde 0.5.1 la cabecera con el título y la ✕ queda fija y solo se desplaza el contenido de debajo, así la barra de desplazamiento no pasa por debajo de la cabecera.
 - **Instrucciones de uso** en pantalla propia, con apartados desplegables, como en PayCTRL.
 
 ## Funcionamiento
