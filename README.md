@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.4.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.5.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -25,7 +25,7 @@ App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha
 - **Planes**: tarjeta llamativa del **próximo plan** con cuenta atrás; al tocarla, un **resumen emergente** con fecha, lugar, quién va y «¿Vas?». Debajo, *Esta semana*, *Este mes*, *Más adelante*, *Sin fecha* y *Ya vividos*.
 - **Crear o editar** un plan o propuesta es un **asistente paso a paso** (tipo, nombre, cuándo, dónde, notas) que acaba en un **resumen** donde se puede cambiar cada dato.
 - **Propuestas**: varias fechas con votos (barra proporcional) y **Confirmar plan** eligiendo la fecha.
-- **Detalle del plan**: lugar (enlace de Google/Apple Maps), Voy/Quizá/No voy, **entradas, fotos y PDF** (las fotos se reducen a 2000 px y se cifran; se ven en un **visor emergente con pantalla completa**), quién lleva qué, gastos y chat del plan.
+- **Detalle del plan**: lugar (enlace de Google/Apple Maps), Voy/Quizá/No voy, **entradas, fotos y PDF** (las fotos se reducen a 2000 px y se cifran; se ven en un **visor emergente con pantalla completa**; desde 0.5.0 los PDF se dibujan con pdf.js 3.11 (`vendor/`, se carga solo al abrir uno) como en PayCTRL, y fotos y PDF admiten **zoom con pellizco**, doble toque y botones − / +), quién lleva qué, gastos y chat del plan.
 - **Gastos del plan** (0.4.0): cada gasto dice **quién pagó**; el importe puede ser el **total a repartir** o un **precio por persona** (p. ej. cada entrada: se multiplica por las personas marcadas; 0.4.1, campos `unit: 'each'` y `price`), y, si es un total, cómo se reparte: **a partes iguales** entre quien elijas o **por importes** (cuánto le toca a cada uno, con aviso si no cuadra y botón para repartir lo que falta). Se tocan para **editarlos**, borrarlos o marcarlos como **saldados**. Debajo, *Cuentas del plan* (lo que ha pagado y le toca a cada uno, y quién paga a quién) y **Marcar cuentas como saldadas** (se puede reabrir). Lo saldado deja de contar en el *Bote de la cuadrilla*. Campos: `paidBy`, `split` (`equal`/`exact`), `between`, `shares`, `settled`.
 - **Chat** por cuadrilla, con no leídos en la pestaña y en la lista de cuadrillas.
 

@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.5.0';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -1486,6 +1486,7 @@ async function openAttachment(plan, attId, redraw) {
   view.className = 'viewer';
   view.innerHTML = `<div class="viewer-card" role="dialog" aria-modal="true" aria-label="${esc(meta.name)}">
     <div class="viewer-top"><span class="viewer-name">${esc(meta.name)}</span>
+      <span class="vz-ctl" role="group" aria-label="Zoom" hidden><button class="round-btn" type="button" data-z="out" aria-label="Reducir">−</button><span class="vz-val">100 %</span><button class="round-btn" type="button" data-z="in" aria-label="Ampliar">+</button></span>
       <button class="round-btn" type="button" data-v="full" aria-label="Pantalla completa">${icon('expand', 18)}</button>
       <button class="round-btn" type="button" data-v="more" aria-label="Más">${icon('more', 18)}</button>
       <button class="round-btn" type="button" data-v="close" aria-label="Cerrar">${icon('close', 18)}</button></div>
@@ -1549,17 +1550,127 @@ async function openAttachment(plan, attId, redraw) {
     const blob = await getAttachment(meta);
     url = thumbUrls.get(meta.id) || URL.createObjectURL(blob);
     const bodyEl = view.querySelector('.viewer-body');
-    if (meta.type.startsWith('image/')) {
-      bodyEl.innerHTML = `<img src="${url}" alt="${esc(meta.name)}" class="viewer-img">`;
-      const img = bodyEl.querySelector('img');
-      img.addEventListener('dblclick', () => img.classList.toggle('zoom'));
-      let lastTap = 0;
-      img.addEventListener('touchend', () => { const n = Date.now(); if (n - lastTap < 300) img.classList.toggle('zoom'); lastTap = n; });
-    } else {
-      bodyEl.innerHTML = `<iframe src="${url}" title="${esc(meta.name)}" class="viewer-pdf"></iframe>`;
-    }
+    const isImg = meta.type.startsWith('image/');
+    bodyEl.innerHTML = `<div class="vz-box"><div class="vz-inner">${isImg ? `<img src="${url}" alt="${esc(meta.name)}" class="viewer-img">` : '<p class="vz-loading">Cargando…</p>'}</div></div>`;
+    bodyEl.classList.add('zoomable');
+    const box = bodyEl.querySelector('.vz-box');
+    const inner = bodyEl.querySelector('.vz-inner');
+    view.querySelector('.vz-ctl').hidden = false;
+    const pdfView = isImg ? null : renderPdfPages(blob, box, inner);
+    setupZoom(view, box, inner, (z) => pdfView?.then((pv) => pv?.render(z)));
+    view.querySelector('[data-v="full"]').addEventListener('click', () => setTimeout(() => pdfView?.then((pv) => pv?.render(pv.z || 1)), 350));
   } catch (_) {
     view.querySelector('.viewer-body').innerHTML = '<p class="muted small pad">No se pudo abrir el archivo. Comprueba la conexión.</p>';
+  }
+}
+
+// Zoom del visor (como PayCTRL): pellizco con dos dedos centrado donde se pellizca, doble toque
+// (100 % ↔ 250 %) y botones − / +. Al soltar, el PDF se vuelve a dibujar con más resolución.
+function setupZoom(view, box, inner, onSettle) {
+  const MIN = 1, MAX = 5;
+  let z = 1, settle = 0;
+  const label = view.querySelector('.vz-val');
+  const apply = (nz, cx = box.clientWidth / 2, cy = box.clientHeight / 2) => {
+    nz = Math.min(MAX, Math.max(MIN, nz));
+    if (Math.abs(nz - z) < 0.001) return;
+    const ox = box.scrollLeft + cx, oy = box.scrollTop + cy;
+    const k = nz / z;
+    z = nz;
+    inner.style.width = `${z * 100}%`;
+    box.classList.toggle('zoomed', z > 1.001);
+    box.scrollLeft = ox * k - cx;
+    box.scrollTop = oy * k - cy;
+    label.textContent = `${Math.round(z * 100)} %`;
+    clearTimeout(settle);
+    settle = setTimeout(() => onSettle(z), 250);
+  };
+  const local = (x, y) => { const r = box.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+  view.querySelector('[data-z="in"]').addEventListener('click', () => apply(z + 0.5));
+  view.querySelector('[data-z="out"]').addEventListener('click', () => apply(z - 0.5));
+  box.addEventListener('dblclick', (e) => apply(z > 1 ? 1 : 2.5, ...local(e.clientX, e.clientY)));
+  let pinch = null, lastTap = 0, moved = false;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = (t) => local((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+  box.addEventListener('touchstart', (e) => {
+    moved = false;
+    if (e.touches.length === 2) pinch = { d: dist(e.touches), z };
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    moved = true;
+    if (e.touches.length !== 2 || !pinch) return;
+    e.preventDefault();
+    apply(pinch.z * dist(e.touches) / pinch.d, ...mid(e.touches));
+  }, { passive: false });
+  box.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinch = null;
+    if (e.touches.length || e.changedTouches.length !== 1 || moved) return;
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      apply(z > 1 ? 1 : 2.5, ...local(t.clientX, t.clientY));
+      lastTap = 0;
+    } else lastTap = now;
+  });
+}
+// El PDF se dibuja con pdf.js (vendor/, solo se carga al abrir uno) en lienzos, página a página: así se
+// ve igual en el iPhone, que no muestra bien los PDF dentro de la página.
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error('script'));
+    document.head.append(el);
+  });
+}
+async function loadPdfJs() {
+  if (!window.pdfjsLib) await loadScript('vendor/pdf.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function renderPdfPages(blob, box, inner) {
+  try {
+    const lib = await loadPdfJs();
+    const pdf = await lib.getDocument({ data: await blob.arrayBuffer(), isEvalSupported: false }).promise;
+    inner.replaceChildren();
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'vz-page';
+      canvas.setAttribute('aria-label', `Página ${n} de ${pdf.numPages}`);
+      inner.append(canvas);
+      pages.push({ page, canvas });
+    }
+    let gen = 0;
+    const view = { z: 1, render: null };
+    view.render = async (z = 1) => {
+      view.z = z;
+      const my = ++gen;
+      const width = (box.clientWidth || 320) * z;
+      for (const { page, canvas } of pages) {
+        if (my !== gen || !box.isConnected) return;
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min((width / base.width) * ratio, 4096 / base.width);
+        const vp = page.getViewport({ scale });
+        const off = document.createElement('canvas');
+        off.width = Math.floor(vp.width);
+        off.height = Math.floor(vp.height);
+        await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
+        if (my !== gen) return;
+        canvas.width = off.width;
+        canvas.height = off.height;
+        canvas.getContext('2d').drawImage(off, 0, 0);
+      }
+    };
+    await view.render(1);
+    return view;
+  } catch (e) {
+    console.warn('BingAPP pdf', e);
+    inner.innerHTML = '<p class="vz-loading">No se ha podido mostrar el PDF. Usa ⋯ › Abrir o Compartir.</p>';
+    return null;
   }
 }
 

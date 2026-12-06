@@ -573,3 +573,20 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
 .share-row .eur { color: var(--muted); }
 .exp-foot { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
 .exp-foot .pos, .exp-foot .neg, .exp-foot .warn { font-weight: 600; }
+
+/* ---------- 0.5.0: visor con zoom (pellizco) y PDF dibujado con pdf.js, como PayCTRL ---------- */
+.viewer-body.zoomable { display: block; padding: 0; }
+.vz-box { display: flex; width: 100%; height: 72dvh; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; background: #000; }
+.viewer.full .vz-box { height: 100%; }
+.viewer.full .viewer-body.zoomable { display: flex; }
+.vz-inner { flex: none; width: 100%; margin: auto; }
+.vz-inner .viewer-img { width: 100%; max-width: none; max-height: none; height: auto; transition: none; }
+.vz-box:not(.zoomed) .vz-inner .viewer-img { max-height: 72dvh; object-fit: contain; }
+.viewer.full .vz-box:not(.zoomed) .vz-inner .viewer-img { max-height: calc(100dvh - 60px - env(safe-area-inset-top)); }
+.vz-page { display: block; width: 100%; height: auto; background: #fff; }
+.vz-page + .vz-page { border-top: 6px solid #3a3a3c; }
+.vz-loading { margin: 0; padding: 40px 16px; text-align: center; color: #aeaeb2; font-size: 14px; }
+.vz-ctl { display: flex; align-items: center; gap: 2px; }
+.vz-ctl[hidden] { display: none; }
+.vz-ctl .round-btn { font-size: 20px; line-height: 1; color: var(--accent); }
+.vz-val { min-width: 44px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
