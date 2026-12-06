@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.3.4';
+const APP_VERSION = '0.4.0';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -1059,17 +1059,7 @@ function openPlan(plan) {
       <div class="list">${alive('checklist').map((x) => `<div class="row static check-row"><label class="check"><input type="checkbox" data-check="${esc(x.id)}" ${x.done ? 'checked' : ''}><i>${icon('check', 14)}</i></label><span class="row-main"><b class="${x.done ? 'done' : ''}">${esc(x.text)}</b><small>${esc(member(x.by)?.name || '')}</small></span><button type="button" class="round-btn ghost" data-del-check="${esc(x.id)}" aria-label="Borrar">${icon('close', 16)}</button></div>`).join('')}
         <form class="row static inline-add" id="check-form"><input name="text" placeholder="Añadir algo que llevar…" aria-label="Algo que llevar"><button type="submit" class="round-btn accent" aria-label="Añadir">${icon('plus', 18)}</button></form></div>
 
-      <p class="list-label">Gastos del plan</p>
-      <div class="list">${alive('expenses').map((x) => `<div class="row static"><span class="row-ic">${icon('wallet', 20)}</span><span class="row-main"><b>${esc(x.concept)} · ${money(x.amount)}</b><small>Pagó ${esc(member(x.paidBy)?.name || '¿?')} · entre ${(x.between || []).length}</small></span><button type="button" class="round-btn ghost" data-del-exp="${esc(x.id)}" aria-label="Borrar">${icon('close', 16)}</button></div>`).join('') || '<p class="muted small pad">Todavía no hay gastos.</p>'}</div>
-      <details class="add-expense"><summary>${icon('plus', 18)} Añadir gasto</summary>
-        <form id="expense-form" class="exp-form">
-          <label class="field"><span>Concepto</span><input name="concept" placeholder="Cena, entradas…" /></label>
-          <label class="field"><span>Importe (€)</span><input name="amount" type="number" step="0.01" min="0" inputmode="decimal" /></label>
-          <label class="field"><span>Pagó</span><select name="paidBy">${S.data.members.map((m) => `<option value="${esc(m.id)}" ${m.id === S.meId ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
-          <p class="opt-label">Entre</p>
-          <div class="chips">${S.data.members.map((m) => `<label class="chip toggle"><input type="checkbox" name="between" value="${esc(m.id)}" checked><span>${esc(m.name)}</span></label>`).join('')}</div>
-          <button class="done-btn" type="submit">Añadir gasto</button>
-        </form></details>
+      ${expensesHTML(c)}
 
       <p class="list-label">Chat del plan</p>
       <div class="plan-chat" id="plan-chat">${S.chat.filter((m) => m.planId === id).map(messageHTML).join('') || '<p class="muted small pad">Aún no hay mensajes.</p>'}</div>
@@ -1126,30 +1116,15 @@ function openPlan(plan) {
       persist();
       draw();
     }));
-    body.querySelector('#expense-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const amount = Number(f.get('amount'));
-      const concept = String(f.get('concept') || '').trim();
-      const between = f.getAll('between').map(String);
-      const x = cur();
-      if (!x || !concept || !(amount > 0) || !between.length) return toast('Indica concepto, importe y al menos una persona');
-      (x.expenses ||= []).push({ id: uid(), concept, amount, paidBy: String(f.get('paidBy') || S.meId), between, at: Date.now() });
-      x.updatedAt = Date.now();
-      persist();
+    body.querySelectorAll('[data-exp]').forEach((b) => b.addEventListener('click', () => expenseSheet(cur(), b.dataset.exp, draw)));
+    body.querySelector('[data-exp-add]')?.addEventListener('click', () => expenseSheet(cur(), null, draw));
+    body.querySelector('[data-settle-all]')?.addEventListener('click', () => {
+      if (!confirm('¿Marcar todas las cuentas de este plan como saldadas? Dejarán de contar en el bote.')) return;
+      setSettled(cur(), true);
       draw();
-      toast('Gasto añadido');
+      toast('Cuentas saldadas');
     });
-    body.querySelectorAll('[data-del-exp]').forEach((b) => b.addEventListener('click', () => {
-      const x = cur();
-      const item = x?.expenses.find((t) => t.id === b.dataset.delExp);
-      if (!item || !confirm('¿Borrar este gasto?')) return;
-      item.deleted = true;
-      item.at = Date.now();
-      x.updatedAt = item.at;
-      persist();
-      draw();
-    }));
+    body.querySelector('[data-settle-reopen]')?.addEventListener('click', () => { setSettled(cur(), false); draw(); });
     body.querySelector('#plan-chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const input = e.target.elements.text;
@@ -1178,12 +1153,181 @@ function openPlan(plan) {
   };
   refreshOpenPlan = () => {
     if (!back.isConnected) return;
-    if (back.querySelector('input:focus, textarea:focus, select:focus') || back.querySelector('.add-expense[open]')) return;
+    if (back.querySelector('input:focus, textarea:focus, select:focus') || document.querySelector('.exp-sheet')) return;
     const top = back.querySelector('.sheet-body').scrollTop;
     draw();
     back.querySelector('.sheet-body').scrollTop = top;
   };
   draw();
+}
+// ---------- Gastos del plan ----------
+function expensesHTML(c) {
+  const list = (c.expenses || []).filter((x) => !x.deleted).sort((a, b) => (a.createdAt || a.at || 0) - (b.createdAt || b.at || 0));
+  const total = list.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+  const pending = list.filter((x) => !x.settled);
+  const bal = settle(pending);
+  const how = (x) => (x.split === 'exact' ? 'importes por persona' : `a partes iguales entre ${(x.between || []).length || S.data.members.length}`);
+  const rows = list.map((x) => `<button type="button" class="row exp-row${x.settled ? ' settled' : ''}" data-exp="${esc(x.id)}">${avatar(member(x.paidBy) || { name: '?' }, 34)}<span class="row-main"><b>${esc(x.concept)}</b><small>Pagó ${esc(member(x.paidBy)?.name || '¿?')} · ${how(x)}</small></span><span class="exp-amt"><b>${money(Number(x.amount) || 0)}</b>${x.settled ? '<em class="tag ok">Saldado</em>' : ''}</span></button>`).join('');
+  let accounts = '';
+  if (pending.length) {
+    accounts = `<p class="list-label">Cuentas del plan</p>
+      <div class="list">${bal.people.filter((x) => x.paid > 0.004 || x.owes > 0.004).map((x) => `<div class="row static">${avatar(member(x.id) || { name: x.name }, 32)}<span class="row-main"><b>${esc(x.name)}</b><small>Ha pagado ${money(x.paid)} · le toca ${money(Math.round(x.owes * 100) / 100)}</small></span><b class="${x.value >= 0 ? 'pos' : 'neg'}">${Math.abs(x.value) < 0.005 ? 'En paz' : `${x.value > 0 ? '+' : '−'}${money(Math.abs(x.value))}`}</b></div>`).join('')}</div>
+      ${bal.transfers.length ? `<p class="list-label">Para quedar en paz</p><div class="list">${bal.transfers.map((t) => `<div class="row static"><span class="row-ic">${icon('swap', 20)}</span><span class="row-main"><b>${esc(t.from)} → ${esc(t.to)}</b></span><b>${money(t.amount)}</b></div>`).join('')}</div>` : ''}
+      <button class="done-btn wide" type="button" data-settle-all>${icon('check', 18)} Marcar cuentas como saldadas</button>`;
+  } else if (list.length) {
+    accounts = `<div class="settled-box"><span class="ok-line">${icon('check', 18)} Cuentas saldadas</span><button class="ghost-btn small" type="button" data-settle-reopen>Reabrir</button></div>`;
+  }
+  return `<p class="list-label">Gastos del plan${list.length ? ` <span class="muted">· total ${money(total)}</span>` : ''}</p>
+      <div class="list">${rows}<button type="button" class="row add-row" data-exp-add><span class="row-ic">${icon('plus', 20)}</span><span class="row-main"><b>Añadir gasto</b>${list.length ? '' : '<small>Quién paga qué y cómo se reparte</small>'}</span></button></div>
+      ${accounts}`;
+}
+function setSettled(plan, value) {
+  if (!plan) return;
+  const now = Date.now();
+  for (const x of plan.expenses || []) if (!x.deleted && !!x.settled !== value) { x.settled = value; x.settledAt = value ? now : 0; x.at = now; }
+  plan.updatedAt = now;
+  persist();
+  render();
+}
+// Hoja encima del plan (sin cerrarlo) para crear o editar un gasto.
+function expenseSheet(plan, expId, onDone) {
+  if (!plan) return;
+  const old = expId ? (plan.expenses || []).find((x) => x.id === expId) : null;
+  const people = S.data.members;
+  const st = {
+    concept: old?.concept || '',
+    amount: old ? String(old.amount) : '',
+    paidBy: old?.paidBy || S.meId,
+    split: old?.split === 'exact' ? 'exact' : 'equal',
+    between: new Set(old?.between?.length ? old.between : people.map((m) => m.id)),
+    shares: { ...(old?.shares || {}) },
+    settled: !!old?.settled,
+  };
+  if (old && st.split === 'equal' && !Object.keys(st.shares).length) {
+    for (const [id, v] of expShares(old)) st.shares[id] = String(Math.round(v * 100) / 100);
+  }
+  const back = document.createElement('div');
+  back.className = 'sheet-backdrop stack';
+  document.body.append(back);
+  const close = () => { back.remove(); onDone?.(); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  const num = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+  const r2 = (n) => Math.round(n * 100) / 100;
+
+  const footer = () => {
+    const amount = num(st.amount);
+    if (st.split === 'equal') {
+      const n = st.between.size;
+      return n && amount ? `${money(r2(amount / n))} cada uno · ${n} ${n === 1 ? 'persona' : 'personas'}` : 'Elige entre quién se reparte';
+    }
+    const sum = r2(people.reduce((t, m) => t + num(st.shares[m.id]), 0));
+    if (!amount) return `Repartido ${money(sum)} · el importe será la suma`;
+    const diff = r2(amount - sum);
+    return Math.abs(diff) < 0.01 ? `<span class="pos">Cuadra: ${money(sum)} de ${money(amount)}</span>` : `<span class="${diff > 0 ? 'warn' : 'neg'}">Repartido ${money(sum)} de ${money(amount)} · ${diff > 0 ? `faltan ${money(diff)}` : `sobran ${money(-diff)}`}</span>`;
+  };
+  const splitHTML = () => (st.split === 'equal'
+    ? `<div class="chips">${people.map((m) => `<label class="chip toggle"><input type="checkbox" data-between="${esc(m.id)}" ${st.between.has(m.id) ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}</div>`
+    : `<div class="list share-list">${people.map((m) => `<label class="row static share-row">${avatar(m, 30)}<span class="row-main"><b>${esc(m.name)}</b></span><input type="text" inputmode="decimal" placeholder="0" data-share="${esc(m.id)}" value="${esc(st.shares[m.id] || '')}" aria-label="Le toca a ${esc(m.name)}"><span class="eur">€</span></label>`).join('')}</div>
+       <button type="button" class="ghost-btn small" data-fill>Repartir lo que falta a partes iguales</button>`);
+
+  const draw = () => {
+    back.innerHTML = `<section class="sheet exp-sheet" role="dialog" aria-modal="true" aria-label="${old ? 'Editar gasto' : 'Nuevo gasto'}">
+      <div class="sheet-head"><h2>${old ? 'Editar gasto' : 'Nuevo gasto'}</h2><button class="round-btn" type="button" data-close aria-label="Cerrar">${icon('close', 18)}</button></div>
+      <div class="sheet-body exp-form">
+        <label class="field"><span>Concepto</span><input name="concept" placeholder="Cena, entradas, gasolina…" value="${esc(st.concept)}" autocomplete="off"></label>
+        <label class="field"><span>Importe (€)</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(st.amount)}"></label>
+        <p class="opt-label">¿Quién ha pagado?</p>
+        <div class="payer-row">${people.map((m) => `<button type="button" class="payer${st.paidBy === m.id ? ' on' : ''}" data-payer="${esc(m.id)}">${avatar(m, 44)}<span>${esc(m.id === S.meId ? 'Yo' : m.name)}</span></button>`).join('')}</div>
+        <p class="opt-label">¿Cómo se reparte?</p>
+        <div class="seg" role="group" aria-label="Reparto"><button type="button" data-split="equal" class="${st.split === 'equal' ? 'on' : ''}">A partes iguales</button><button type="button" data-split="exact" class="${st.split === 'exact' ? 'on' : ''}">Por importes</button></div>
+        <div id="split-box">${splitHTML()}</div>
+        <p class="exp-foot" id="exp-foot">${footer()}</p>
+        ${old ? `<div class="list switches"><label class="switch-row"><span><b>Saldado</b><small>Ya está pagado entre vosotros: no cuenta en el bote</small></span><input type="checkbox" data-settled ${st.settled ? 'checked' : ''}><i></i></label></div>` : ''}
+        <div class="sheet-actions ${old ? 'spread' : ''}">${old ? `<button class="ghost-btn danger" type="button" data-del>${icon('trash', 18)} Borrar</button>` : ''}<button class="done-btn" type="button" data-save>${old ? 'Guardar' : 'Añadir gasto'}</button></div>
+      </div></section>`;
+    wire();
+  };
+  const refreshFoot = () => { back.querySelector('#exp-foot').innerHTML = footer(); };
+  const wire = () => {
+    back.querySelector('[data-close]').addEventListener('click', close);
+    back.querySelector('[name=concept]').addEventListener('input', (e) => { st.concept = e.target.value; });
+    back.querySelector('[name=amount]').addEventListener('input', (e) => { st.amount = e.target.value; refreshFoot(); });
+    back.querySelectorAll('[data-payer]').forEach((b) => b.addEventListener('click', () => {
+      st.paidBy = b.dataset.payer;
+      back.querySelectorAll('[data-payer]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    back.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => {
+      st.split = b.dataset.split;
+      if (st.split === 'exact' && !people.some((m) => num(st.shares[m.id]))) {
+        const amount = num(st.amount);
+        const ids = [...st.between];
+        if (amount && ids.length) for (const id of ids) st.shares[id] = String(r2(amount / ids.length));
+      }
+      const top = back.querySelector('.sheet').scrollTop;
+      draw();
+      back.querySelector('.sheet').scrollTop = top;
+    }));
+    back.querySelectorAll('[data-between]').forEach((i) => i.addEventListener('change', () => {
+      if (i.checked) st.between.add(i.dataset.between); else st.between.delete(i.dataset.between);
+      refreshFoot();
+    }));
+    back.querySelectorAll('[data-share]').forEach((i) => i.addEventListener('input', () => { st.shares[i.dataset.share] = i.value; refreshFoot(); }));
+    back.querySelector('[data-fill]')?.addEventListener('click', () => {
+      const amount = num(st.amount);
+      const sum = people.reduce((t, m) => t + num(st.shares[m.id]), 0);
+      const empty = people.filter((m) => !num(st.shares[m.id]));
+      if (!amount) return toast('Pon primero el importe');
+      if (!empty.length || amount - sum < 0.01) return toast('No queda nada por repartir');
+      const each = r2((amount - sum) / empty.length);
+      for (const m of empty) st.shares[m.id] = String(each);
+      back.querySelectorAll('[data-share]').forEach((i) => { i.value = st.shares[i.dataset.share] || ''; });
+      refreshFoot();
+    });
+    back.querySelector('[data-settled]')?.addEventListener('change', (e) => { st.settled = e.target.checked; });
+    back.querySelector('[data-del]')?.addEventListener('click', () => {
+      const x = S.data.plans.find((q) => q.id === plan.id);
+      const item = x?.expenses?.find((t) => t.id === expId);
+      if (!item || !confirm(`¿Borrar el gasto «${item.concept}»?`)) return;
+      item.deleted = true;
+      item.at = Date.now();
+      x.updatedAt = item.at;
+      persist();
+      render();
+      close();
+    });
+    back.querySelector('[data-save]').addEventListener('click', () => {
+      const concept = st.concept.trim();
+      let amount = r2(num(st.amount));
+      let between = [];
+      let shares = null;
+      if (st.split === 'equal') {
+        between = people.map((m) => m.id).filter((id) => st.between.has(id));
+        if (!between.length) return toast('Elige al menos una persona para repartir');
+      } else {
+        shares = {};
+        for (const m of people) { const v = r2(num(st.shares[m.id])); if (v > 0) shares[m.id] = v; }
+        const sum = r2(Object.values(shares).reduce((t, v) => t + v, 0));
+        if (!sum) return toast('Indica cuánto le toca a cada uno');
+        if (!amount) amount = sum;
+        if (Math.abs(sum - amount) >= 0.01) return toast(`El reparto (${money(sum)}) no cuadra con el importe (${money(amount)})`);
+        between = Object.keys(shares);
+      }
+      if (!concept) return toast('Pon un concepto');
+      if (!(amount > 0)) return toast('Pon el importe');
+      const x = S.data.plans.find((q) => q.id === plan.id);
+      if (!x) return close();
+      const now = Date.now();
+      const item = { id: old?.id || uid(), concept, amount, paidBy: st.paidBy, split: st.split, between, shares, settled: !!(old && st.settled), settledAt: old && st.settled ? (old.settledAt || now) : 0, createdAt: old?.createdAt || old?.at || now, createdBy: old?.createdBy || S.meId, at: now };
+      x.expenses = (x.expenses || []).filter((t) => t.id !== item.id).concat(item);
+      x.updatedAt = now;
+      persist();
+      render();
+      toast(old ? 'Gasto guardado' : 'Gasto añadido');
+      close();
+    });
+  };
+  draw();
+  if (!old) setTimeout(() => back.querySelector('[name=concept]')?.focus(), 250);
 }
 function updatePlanThread(planId) {
   const thread = document.querySelector(`.sheet[data-plan-id="${planId}"] #plan-chat`);
@@ -1525,7 +1669,8 @@ async function pullChat(g) {
 // ---------- Cuadrilla ----------
 function renderGroup(host) {
   const expenses = alivePlans().flatMap((p) => (p.expenses || []).filter((x) => !x.deleted));
-  const bal = settle(expenses);
+  const pending = expenses.filter((x) => !x.settled);
+  const bal = settle(pending);
   const people = S.data.members;
   host.innerHTML = `<section class="group-card">
       <button type="button" class="gc-avatar" data-edit-icon aria-label="Cambiar el icono">${groupAvatar(active, 88)}<span class="gc-cam">${icon('camera', 16)}</span></button>
@@ -1535,8 +1680,8 @@ function renderGroup(host) {
     </section>
     <p class="list-label">Miembros</p>
     <div class="list">${people.map((m) => `<button type="button" class="row" ${m.id === S.meId ? 'data-me' : ''}>${avatar(m, 40)}<span class="row-main"><b>${esc(m.name)}${m.id === S.meId ? ' <em class="tag">Tú</em>' : ''}</b>${m.id === S.meId ? '<small>Toca para cambiar tu foto o tu nombre</small>' : ''}</span>${m.id === S.meId ? `<span class="row-chev">${icon('chevron', 16)}</span>` : ''}</button>`).join('') || '<p class="muted small pad">Aún no hay miembros.</p>'}</div>
-    <p class="list-label">Bote de la cuadrilla <span class="muted">· ${expenses.length} gastos</span></p>
-    <div class="list">${bal.people.filter((x) => Math.abs(x.value) > 0.004).map((x) => `<div class="row static">${avatar(member(x.id) || { name: x.name }, 32)}<span class="row-main"><b>${esc(x.name)}</b></span><b class="${x.value >= 0 ? 'pos' : 'neg'}">${x.value >= 0 ? '+' : '−'}${money(Math.abs(x.value))}</b></div>`).join('') || '<p class="muted small pad">Los gastos que apuntéis en cada plan aparecerán aquí.</p>'}</div>
+    <p class="list-label">Bote de la cuadrilla <span class="muted">· ${pending.length} ${pending.length === 1 ? 'gasto pendiente' : 'gastos pendientes'}${expenses.length > pending.length ? ` · ${expenses.length - pending.length} saldados` : ''}</span></p>
+    <div class="list">${bal.people.filter((x) => Math.abs(x.value) > 0.004).map((x) => `<div class="row static">${avatar(member(x.id) || { name: x.name }, 32)}<span class="row-main"><b>${esc(x.name)}</b></span><b class="${x.value >= 0 ? 'pos' : 'neg'}">${x.value >= 0 ? '+' : '−'}${money(Math.abs(x.value))}</b></div>`).join('') || (expenses.length ? '<p class="ok-line pad">Todas las cuentas están saldadas 🎉</p>' : '<p class="muted small pad">Los gastos que apuntéis en cada plan aparecerán aquí.</p>')}</div>
     ${bal.transfers.length ? `<p class="list-label">Para quedar en paz</p><div class="list">${bal.transfers.map((t) => `<div class="row static"><span class="row-ic">${icon('wallet', 20)}</span><span class="row-main"><b>${esc(t.from)} → ${esc(t.to)}</b></span><b>${money(t.amount)}</b></div>`).join('')}</div>` : ''}
     <div class="bottom-space"></div>`;
   host.querySelectorAll('[data-edit-icon]').forEach((b) => b.addEventListener('click', groupIconSheet));
@@ -1550,16 +1695,30 @@ function inviteShare() {
   else navigator.clipboard?.writeText(text).then(() => toast('Invitación copiada'));
 }
 const money = (n) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n);
+// Lo que le toca a cada uno de un gasto: a partes iguales entre «between» o importes por persona («shares»).
+function expShares(x, st = S) {
+  const amount = Number(x.amount) || 0;
+  if (x.split === 'exact' && x.shares && typeof x.shares === 'object') return Object.entries(x.shares).map(([id, v]) => [id, Number(v) || 0]).filter(([, v]) => v > 0);
+  const ppl = x.between?.length ? x.between : st.data.members.map((m) => m.id);
+  return ppl.map((id) => [id, amount / ppl.length]);
+}
 function settle(expenses) {
   const balances = new Map(S.data.members.map((m) => [m.id, 0]));
+  const paid = new Map();
+  const owes = new Map();
   for (const x of expenses) {
+    if (x.settled) continue;
     const amount = Number(x.amount) || 0;
-    const people = x.between?.length ? x.between : [...balances.keys()];
-    if (!people.length) continue;
+    const shares = expShares(x);
+    if (!shares.length) continue;
     balances.set(x.paidBy, (balances.get(x.paidBy) || 0) + amount);
-    for (const id of people) balances.set(id, (balances.get(id) || 0) - amount / people.length);
+    paid.set(x.paidBy, (paid.get(x.paidBy) || 0) + amount);
+    for (const [id, v] of shares) {
+      balances.set(id, (balances.get(id) || 0) - v);
+      owes.set(id, (owes.get(id) || 0) + v);
+    }
   }
-  const people = [...balances.entries()].map(([id, value]) => ({ id, name: member(id)?.name || 'Miembro', value: Math.round(value * 100) / 100 })).sort((a, b) => b.value - a.value);
+  const people = [...balances.entries()].map(([id, value]) => ({ id, name: member(id)?.name || 'Miembro', value: Math.round(value * 100) / 100, paid: paid.get(id) || 0, owes: owes.get(id) || 0 })).sort((a, b) => b.value - a.value);
   const debtors = people.filter((p) => p.value < -0.005).map((p) => ({ ...p, amount: -p.value }));
   const creditors = people.filter((p) => p.value > 0.005).map((p) => ({ ...p, amount: p.value }));
   const transfers = [];
