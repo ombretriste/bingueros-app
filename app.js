@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -1166,7 +1166,7 @@ function expensesHTML(c) {
   const total = list.reduce((t, x) => t + (Number(x.amount) || 0), 0);
   const pending = list.filter((x) => !x.settled);
   const bal = settle(pending);
-  const how = (x) => (x.split === 'exact' ? 'importes por persona' : `a partes iguales entre ${(x.between || []).length || S.data.members.length}`);
+  const how = (x) => (x.unit === 'each' ? `${money(Number(x.price) || 0)} por persona × ${(x.between || []).length}` : x.split === 'exact' ? 'importes por persona' : `a partes iguales entre ${(x.between || []).length || S.data.members.length}`);
   const rows = list.map((x) => `<button type="button" class="row exp-row${x.settled ? ' settled' : ''}" data-exp="${esc(x.id)}">${avatar(member(x.paidBy) || { name: '?' }, 34)}<span class="row-main"><b>${esc(x.concept)}</b><small>Pagó ${esc(member(x.paidBy)?.name || '¿?')} · ${how(x)}</small></span><span class="exp-amt"><b>${money(Number(x.amount) || 0)}</b>${x.settled ? '<em class="tag ok">Saldado</em>' : ''}</span></button>`).join('');
   let accounts = '';
   if (pending.length) {
@@ -1196,7 +1196,8 @@ function expenseSheet(plan, expId, onDone) {
   const people = S.data.members;
   const st = {
     concept: old?.concept || '',
-    amount: old ? String(old.amount) : '',
+    mode: old?.unit === 'each' ? 'each' : 'total',
+    amount: old ? String(old.unit === 'each' ? old.price : old.amount) : '',
     paidBy: old?.paidBy || S.meId,
     split: old?.split === 'exact' ? 'exact' : 'equal',
     between: new Set(old?.between?.length ? old.between : people.map((m) => m.id)),
@@ -1216,6 +1217,10 @@ function expenseSheet(plan, expId, onDone) {
 
   const footer = () => {
     const amount = num(st.amount);
+    if (st.mode === 'each') {
+      const n = st.between.size;
+      return n && amount ? `<span class="pos">${money(amount)} × ${n} ${n === 1 ? 'persona' : 'personas'} = ${money(r2(amount * n))} en total</span>` : 'Marca quién paga este precio';
+    }
     if (st.split === 'equal') {
       const n = st.between.size;
       return n && amount ? `${money(r2(amount / n))} cada uno · ${n} ${n === 1 ? 'persona' : 'personas'}` : 'Elige entre quién se reparte';
@@ -1225,7 +1230,7 @@ function expenseSheet(plan, expId, onDone) {
     const diff = r2(amount - sum);
     return Math.abs(diff) < 0.01 ? `<span class="pos">Cuadra: ${money(sum)} de ${money(amount)}</span>` : `<span class="${diff > 0 ? 'warn' : 'neg'}">Repartido ${money(sum)} de ${money(amount)} · ${diff > 0 ? `faltan ${money(diff)}` : `sobran ${money(-diff)}`}</span>`;
   };
-  const splitHTML = () => (st.split === 'equal'
+  const splitHTML = () => (st.mode === 'each' || st.split === 'equal'
     ? `<div class="chips">${people.map((m) => `<label class="chip toggle"><input type="checkbox" data-between="${esc(m.id)}" ${st.between.has(m.id) ? 'checked' : ''}><span>${esc(m.name)}</span></label>`).join('')}</div>`
     : `<div class="list share-list">${people.map((m) => `<label class="row static share-row">${avatar(m, 30)}<span class="row-main"><b>${esc(m.name)}</b></span><input type="text" inputmode="decimal" placeholder="0" data-share="${esc(m.id)}" value="${esc(st.shares[m.id] || '')}" aria-label="Le toca a ${esc(m.name)}"><span class="eur">€</span></label>`).join('')}</div>
        <button type="button" class="ghost-btn small" data-fill>Repartir lo que falta a partes iguales</button>`);
@@ -1235,11 +1240,12 @@ function expenseSheet(plan, expId, onDone) {
       <div class="sheet-head"><h2>${old ? 'Editar gasto' : 'Nuevo gasto'}</h2><button class="round-btn" type="button" data-close aria-label="Cerrar">${icon('close', 18)}</button></div>
       <div class="sheet-body exp-form">
         <label class="field"><span>Concepto</span><input name="concept" placeholder="Cena, entradas, gasolina…" value="${esc(st.concept)}" autocomplete="off"></label>
-        <label class="field"><span>Importe (€)</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(st.amount)}"></label>
+        <div class="seg" role="group" aria-label="Tipo de importe"><button type="button" data-mode="total" class="${st.mode === 'total' ? 'on' : ''}">Total a repartir</button><button type="button" data-mode="each" class="${st.mode === 'each' ? 'on' : ''}">Precio por persona</button></div>
+        <label class="field"><span>${st.mode === 'each' ? 'Precio por persona (€) · p. ej. lo que cuesta cada entrada' : 'Importe total (€)'}</span><input name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(st.amount)}"></label>
         <p class="opt-label">¿Quién ha pagado?</p>
         <div class="payer-row">${people.map((m) => `<button type="button" class="payer${st.paidBy === m.id ? ' on' : ''}" data-payer="${esc(m.id)}">${avatar(m, 44)}<span>${esc(m.id === S.meId ? 'Yo' : m.name)}</span></button>`).join('')}</div>
-        <p class="opt-label">¿Cómo se reparte?</p>
-        <div class="seg" role="group" aria-label="Reparto"><button type="button" data-split="equal" class="${st.split === 'equal' ? 'on' : ''}">A partes iguales</button><button type="button" data-split="exact" class="${st.split === 'exact' ? 'on' : ''}">Por importes</button></div>
+        <p class="opt-label">${st.mode === 'each' ? '¿Para quién?' : '¿Cómo se reparte?'}</p>
+        ${st.mode === 'each' ? '' : `<div class="seg" role="group" aria-label="Reparto"><button type="button" data-split="equal" class="${st.split === 'equal' ? 'on' : ''}">A partes iguales</button><button type="button" data-split="exact" class="${st.split === 'exact' ? 'on' : ''}">Por importes</button></div>`}
         <div id="split-box">${splitHTML()}</div>
         <p class="exp-foot" id="exp-foot">${footer()}</p>
         ${old ? `<div class="list switches"><label class="switch-row"><span><b>Saldado</b><small>Ya está pagado entre vosotros: no cuenta en el bote</small></span><input type="checkbox" data-settled ${st.settled ? 'checked' : ''}><i></i></label></div>` : ''}
@@ -1255,6 +1261,12 @@ function expenseSheet(plan, expId, onDone) {
     back.querySelectorAll('[data-payer]').forEach((b) => b.addEventListener('click', () => {
       st.paidBy = b.dataset.payer;
       back.querySelectorAll('[data-payer]').forEach((x) => x.classList.toggle('on', x === b));
+    }));
+    back.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+      st.mode = b.dataset.mode;
+      const top = back.querySelector('.sheet').scrollTop;
+      draw();
+      back.querySelector('.sheet').scrollTop = top;
     }));
     back.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => {
       st.split = b.dataset.split;
@@ -1300,7 +1312,13 @@ function expenseSheet(plan, expId, onDone) {
       let amount = r2(num(st.amount));
       let between = [];
       let shares = null;
-      if (st.split === 'equal') {
+      let price = 0;
+      if (st.mode === 'each') {
+        between = people.map((m) => m.id).filter((id) => st.between.has(id));
+        if (!between.length) return toast('Marca para quién es este precio');
+        price = amount;
+        amount = r2(price * between.length);
+      } else if (st.split === 'equal') {
         between = people.map((m) => m.id).filter((id) => st.between.has(id));
         if (!between.length) return toast('Elige al menos una persona para repartir');
       } else {
@@ -1317,7 +1335,7 @@ function expenseSheet(plan, expId, onDone) {
       const x = S.data.plans.find((q) => q.id === plan.id);
       if (!x) return close();
       const now = Date.now();
-      const item = { id: old?.id || uid(), concept, amount, paidBy: st.paidBy, split: st.split, between, shares, settled: !!(old && st.settled), settledAt: old && st.settled ? (old.settledAt || now) : 0, createdAt: old?.createdAt || old?.at || now, createdBy: old?.createdBy || S.meId, at: now };
+      const item = { id: old?.id || uid(), concept, amount, paidBy: st.paidBy, unit: st.mode, price: st.mode === 'each' ? price : 0, split: st.mode === 'each' ? 'equal' : st.split, between, shares: st.mode === 'each' ? null : shares, settled: !!(old && st.settled), settledAt: old && st.settled ? (old.settledAt || now) : 0, createdAt: old?.createdAt || old?.at || now, createdBy: old?.createdBy || S.meId, at: now };
       x.expenses = (x.expenses || []).filter((t) => t.id !== item.id).concat(item);
       x.updatedAt = now;
       persist();
