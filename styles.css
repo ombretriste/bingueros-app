@@ -68,7 +68,6 @@ h1, h2, h3, p { margin: 0; }
   margin-inline: calc(50% - 50vw); padding: calc(env(safe-area-inset-top) + 14px) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
 }
 .topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid var(--line); }
-@media (min-width: 672px) { .topbar { padding-inline: calc(50vw - 320px + 16px); } }
 .brand-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; margin-right: auto; }
 .brand { font-size: 22px; font-weight: 700; white-space: nowrap; line-height: 1.2; }
 .screen-title { font-size: 19px; font-weight: 700; margin-right: auto; }
@@ -595,3 +594,9 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
 .sheet:has(> .sheet-head) { display: flex; flex-direction: column; overflow: hidden; }
 .sheet:has(> .sheet-head) > .sheet-head { position: static; flex: none; }
 .sheet:has(> .sheet-head) > .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px 10px; }
+
+/* ---------- 0.5.2: iPad y ordenador como el resto de apps: cuadrilla y menú en las esquinas, contenido más ancho ---------- */
+@media (min-width: 700px) {
+  .app { max-width: 920px; padding: 0 24px; }
+  .topbar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+}
