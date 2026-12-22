@@ -600,3 +600,16 @@ body:not(.logged-out):not(.in-help) .toast { bottom: calc(var(--tab-h) + 80px); 
   .app { max-width: 920px; padding: 0 24px; }
   .topbar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
 }
+
+/* ---------- 0.6.0: menú ⋯ por bloques desplegables (como UnderCTRL) ---------- */
+.menu { overflow-y: auto; overscroll-behavior: contain; }
+.menu-group > span { flex: 1; text-align: left; }
+.menu-chev { display: grid; margin-left: 10px; transition: transform .22s; }
+.menu-item .menu-chev svg { color: var(--muted); }
+.menu-group[aria-expanded="true"] .menu-chev { transform: rotate(90deg); }
+.menu-group[aria-expanded="true"] > span { font-weight: 600; }
+.menu-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease, visibility .22s; }
+.menu-sub > div { min-height: 0; overflow: hidden; }
+.menu-group[aria-expanded="true"] + .menu-sub { grid-template-rows: 1fr; visibility: visible; }
+.menu-sub .menu-item { padding: 10px 12px 10px 44px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .menu-sub, .menu-chev { transition: none; } }

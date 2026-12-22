@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.6.0';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -65,6 +65,7 @@ const ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -1868,34 +1869,60 @@ function settle(expenses) {
 function openMenu() {
   const menu = $('menu');
   if (!menu.hidden) { closeMenu(); return; }
+  // Con cuadrilla, por bloques (`items`) que despliegan sus opciones debajo; solo uno abierto a la vez.
   const items = active ? [
-    { label: 'Mi perfil', icon: 'user', run: profileSheet },
-    { label: 'Icono de la cuadrilla', icon: 'camera', run: groupIconSheet },
     { label: 'Invitar a la cuadrilla', icon: 'share', run: inviteShare },
-    { label: 'Añadir otra cuadrilla', icon: 'plus', run: addGroupSheet },
-    { label: 'Avisos', icon: 'bell', run: pushSheet },
-    { label: 'Opciones de visualización', icon: 'palette', run: displaySheet },
-    { label: 'Exportar copia', icon: 'save', run: exportBackup },
-    { label: 'Importar copia', icon: 'load', run: () => $('import-input').click() },
-    { label: 'Instrucciones de uso', icon: 'help', run: () => { screenMode = 'help'; render(); window.scrollTo(0, 0); } },
-    { label: 'Información', icon: 'info', run: openInfoSheet },
+    { label: 'Cuadrilla', icon: 'group', items: [
+      { label: 'Icono de la cuadrilla', run: groupIconSheet },
+      { label: 'Añadir otra cuadrilla', run: addGroupSheet },
+    ] },
+    { label: 'Ajustes', icon: 'gear', items: [
+      { label: 'Mi perfil', run: profileSheet },
+      { label: 'Avisos', run: pushSheet },
+      { label: 'Opciones de visualización', run: displaySheet },
+    ] },
+    { label: 'Copias', icon: 'save', items: [
+      { label: 'Exportar copia', run: exportBackup },
+      { label: 'Importar copia', run: () => $('import-input').click() },
+    ] },
+    { label: 'Ayuda', icon: 'help', items: [
+      { label: 'Instrucciones de uso', run: () => { screenMode = 'help'; render(); window.scrollTo(0, 0); } },
+      { label: 'Información', run: openInfoSheet },
+    ] },
     { label: 'Salir de esta cuadrilla', icon: 'logout', run: leaveGroup, danger: true },
   ] : [
     { label: 'Opciones de visualización', icon: 'palette', run: displaySheet },
     { label: 'Instrucciones de uso', icon: 'help', run: () => { screenMode = 'help'; render(); window.scrollTo(0, 0); } },
     { label: 'Información', icon: 'info', run: openInfoSheet },
   ];
-  menu.innerHTML = items.map((m, i) => `<button class="menu-item${m.danger ? ' danger' : ''}" role="menuitem" type="button" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`).join('');
-  menu.querySelectorAll('.menu-item').forEach((b) => b.addEventListener('click', () => {
+  menu.innerHTML = items.map((m, i) => (m.items ? `
+    <button class="menu-item menu-group" role="menuitem" type="button" aria-expanded="false" data-g="${i}">${icon(m.icon, 20)}<span>${m.label}</span><i class="menu-chev">${icon('chevron', 16)}</i></button>
+    <div class="menu-sub" role="group" aria-label="${m.label}" inert><div>
+      ${m.items.map((x, j) => `<button class="menu-item" role="menuitem" type="button" data-i="${i}" data-j="${j}"><span>${x.label}</span></button>`).join('')}
+    </div></div>`
+    : `<button class="menu-item${m.danger ? ' danger' : ''}" role="menuitem" type="button" data-i="${i}">${icon(m.icon, 20)}<span>${m.label}</span></button>`)).join('');
+  const blocks = [...menu.querySelectorAll('.menu-group')];
+  blocks.forEach((g) => g.addEventListener('click', () => {
+    const open = g.getAttribute('aria-expanded') !== 'true';
+    blocks.forEach((x) => {
+      const on = x === g && open;
+      x.setAttribute('aria-expanded', String(on));
+      x.nextElementSibling.inert = !on;
+    });
+  }));
+  menu.querySelectorAll('.menu-item[data-i]').forEach((b) => b.addEventListener('click', () => {
     const m = items[b.dataset.i];
+    const it = b.dataset.j === undefined ? m : m.items[b.dataset.j];
     closeMenu();
-    trackLabel(m.label);
-    m.run();
+    trackLabel(it.label);
+    it.run();
   }));
   const r = $('menu-btn').getBoundingClientRect();
   menu.style.top = `${r.bottom + 6}px`;
   menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 18)}px`;
   menu.hidden = false;
+  menu.scrollTop = 0;
   $('menu-btn').setAttribute('aria-expanded', 'true');
 }
 function closeMenu() {
@@ -1996,7 +2023,7 @@ const HELP = [
     'Después elige <b>quién eres</b> o crea tu perfil. Si no pones foto ni emoji, se ve la <b>inicial</b> de tu nombre.',
   ] },
   { icon: 'swap', title: 'Varias cuadrillas', items: [
-    'Puedes estar en todas las cuadrillas que quieras: <b>⋯ › Añadir otra cuadrilla</b>.',
+    'Puedes estar en todas las cuadrillas que quieras: <b>⋯ › Cuadrilla › Añadir otra cuadrilla</b>.',
     '<b>Desliza la pantalla a los lados</b> para pasar de una a otra; los puntos de arriba indican en cuál estás.',
     'Tocando el <b>nombre de la cuadrilla</b>, arriba, ves la lista de todas, con los mensajes sin leer, y puedes cambiar su icono.',
     'Cada cuadrilla tiene sus planes, su chat, su bote y tu perfil, por separado.',
@@ -2020,7 +2047,7 @@ const HELP = [
     'Un chat general por cuadrilla y un hilo dentro de cada plan. El número en la pestaña son los mensajes sin leer.',
   ] },
   { icon: 'bell', title: 'Avisos', items: [
-    'En <b>⋯ › Avisos</b> actívalos en este dispositivo. En el iPhone hace falta tener la app <b>instalada en la pantalla de inicio</b>.',
+    'En <b>⋯ › Ajustes › Avisos</b> actívalos en este dispositivo. En el iPhone hace falta tener la app <b>instalada en la pantalla de inicio</b>.',
     'Elige qué te avisa: planes y propuestas nuevas, mensajes del chat y <b>recordatorios</b> de tus planes la víspera a las 20:00 y el mismo día (2 horas antes, o a las 10:00 si no tiene hora).',
     'No hace falta apuntar nada en el calendario: los recordatorios los manda BingAPP. Los de los planes a los que has dicho «No voy» no llegan.',
   ] },
@@ -2030,7 +2057,7 @@ const HELP = [
   ] },
   { icon: 'lock', title: 'Privacidad y copias', items: [
     'Todo se cifra en tu dispositivo con la contraseña de la cuadrilla: el servidor no puede leer ni planes, ni mensajes, ni fotos.',
-    '<b>⋯ › Exportar copia</b> guarda los planes de la cuadrilla en un archivo; <b>Importar copia</b> los recupera.',
+    '<b>⋯ › Copias › Exportar copia</b> guarda los planes de la cuadrilla en un archivo; <b>Importar copia</b> los recupera.',
     '<b>⋯ › Salir de esta cuadrilla</b> borra sus datos de este dispositivo; podrás volver a entrar con la contraseña.',
   ] },
 ];
