@@ -4,8 +4,9 @@
 // vacíos: el service worker del móvil pregunta qué ha pasado (`inbox`), lee y descifra en el propio
 // dispositivo lo que toque y compone la notificación. Aquí solo se guardan identificadores al azar.
 //
-//   GET  /api/push            -> { configured, devices } (comprobación)
-//   GET  /api/push?run        -> envía los recordatorios cuya hora ha llegado (cron cada 5 min)
+//   GET  /api/push            -> { configured, lastRun } (comprobación)
+//   GET  /api/push?run        -> envía los recordatorios cuya hora ha llegado (cron cada 5 min; no hace nada
+//                                si la última pasada empezó hace menos de un minuto)
 //   POST /api/push { action, device, ... }
 //     key                                   -> { publicKey }
 //     subscribe   { sub }                   -> { ok }   suscripción push del dispositivo
@@ -20,65 +21,46 @@
 // `device`: 32 caracteres hex creados al azar en el dispositivo. Claves en Redis con prefijo «bing:».
 // Las claves VAPID se crean solas la primera vez («bing:vapid»).
 
-function findRedisEnv(env = process.env) {
-  const known = [['KV_REST_API_URL', 'KV_REST_API_TOKEN'], ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']];
-  for (const [u, t] of known) if (env[u] && env[t]) return { url: env[u], token: env[t] };
-  for (const k of Object.keys(env)) {
-    const m = k.match(/^(.*)(REST_API_URL|REDIS_REST_URL)$/);
-    if (!m || !/^https:\/\//.test(env[k] || '')) continue;
-    const tk = m[1] + m[2].replace('URL', 'TOKEN');
-    if (env[tk]) return { url: env[k], token: env[tk] };
-  }
-  return { url: null, token: null };
-}
-const { url: REDIS_URL, token: REDIS_TOKEN } = findRedisEnv();
-const crypto = globalThis.crypto || require('crypto').webcrypto;
+const { configured, redis, clientIp, checkGroup, AUTH_ERRORS, sha256hex, webcrypto: crypto } = require('./_guard.js');
+
 const DEVICE = /^[a-f0-9]{32}$/;
-const HEX64 = /^[a-f0-9]{64}$/;
 const REF = /^[a-z0-9]{1,40}$/i;
 const KINDS = new Set(['chat', 'plan', 'proposal', 'confirmed']);
 const MAX_TIMES = 300;
 const MAX_AHEAD_MS = 40 * 864e5;
 const PUSH_TTL_S = 6 * 3600;
 const INBOX_MAX = 20;
-const MAX_FAILS = 10;
-const FAIL_WINDOW_S = 15 * 60;
+const PUSH_TIMEOUT_MS = 5000;
+const RUN_GAP_S = 55;          // separación mínima entre dos pasadas de recordatorios
+const MAX_NEW_DEVICES = 20;    // dispositivos nuevos por IP y hora
+const MAX_NOTIFY = 60;         // avisos por cuadrilla y minuto
 
-async function redis(...command) {
-  const res = await fetch(REDIS_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(command),
-  });
-  const json = await res.json();
-  if (json.error) throw new Error(json.error);
-  return json.result;
-}
-
-async function sha256hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-function sameHex(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+// Servicios de avisos de los navegadores (Chrome y Android, Safari, Firefox, Edge). Solo se envía a
+// ellos: si no, cualquiera podría usar este servidor para llamar a otras direcciones.
+const PUSH_HOSTS = ['fcm.googleapis.com'];
+const PUSH_DOMAINS = ['.push.apple.com', '.push.services.mozilla.com', '.notify.windows.com'];
+function validEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 2000) return false;
+  let u;
+  try { u = new URL(endpoint); } catch { return false; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
+  return PUSH_HOSTS.includes(u.hostname) || PUSH_DOMAINS.some((d) => u.hostname.endsWith(d));
 }
 
-// Misma comprobación que /api/sync: el SHA-256 de `auth` tiene que coincidir con el de la cuadrilla.
-async function checkGroup(group, auth) {
-  if (!HEX64.test(group || '') || !HEX64.test(auth || '')) return 400;
-  const failKey = `bing:fail:${group}`;
-  if ((Number(await redis('GET', failKey)) || 0) >= MAX_FAILS) return 429;
-  const stored = await redis('HGET', `bing:acct:${group}`, 'verifier');
-  if (!stored || !sameHex(stored, await sha256hex(auth))) {
-    await redis('INCR', failKey);
-    await redis('EXPIRE', failKey, FAIL_WINDOW_S);
-    return 401;
-  }
-  return 0;
-}
+// Guarda la suscripción. Renovar la de un dispositivo ya conocido no cuenta para el límite.
+const SUBSCRIBE_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 0 then
+  if tonumber(redis.call('GET', KEYS[3]) or '0') >= tonumber(ARGV[3]) then return 0 end
+  if redis.call('INCR', KEYS[3]) == 1 then redis.call('EXPIRE', KEYS[3], 3600) end
+end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('SADD', KEYS[2], ARGV[1])
+return 1`;
+
+const NOTIFY_RATE_SCRIPT = `
+local n = redis.call('INCR', KEYS[1])
+if n == 1 then redis.call('EXPIRE', KEYS[1], 60) end
+return n`;
 
 // ---------- VAPID (RFC 8292) con WebCrypto ----------
 const b64u = (bytes) => Buffer.from(new Uint8Array(bytes)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -112,9 +94,12 @@ async function vapidHeader(endpoint, subject) {
   return `vapid t=${head}.${body}.${b64u(sig)}, k=${publicKey}`;
 }
 async function sendPush(sub, subject) {
+  if (!validEndpoint(sub.endpoint)) return 410; // guardada antes de la lista de servicios: se olvida
   const res = await fetch(sub.endpoint, {
     method: 'POST',
     headers: { Authorization: await vapidHeader(sub.endpoint, subject), TTL: String(PUSH_TTL_S), Urgency: 'high', 'Content-Length': '0' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
   });
   return res.status;
 }
@@ -146,6 +131,7 @@ async function deliver(device, event, subject) {
 }
 
 async function runDue(subject) {
+  if (!(await redis('SET', 'bing:runlock', '1', 'NX', 'EX', RUN_GAP_S))) return { skipped: true };
   const now = Date.now();
   const devices = (await redis('SMEMBERS', 'bing:devs')) || [];
   let sent = 0;
@@ -156,22 +142,21 @@ async function runDue(subject) {
     if ((await deliver(device, { k: 'remind', t: now }, subject)) === 'sent') sent++;
   }
   await redis('SET', 'bing:lastrun', now);
-  return { devices: devices.length, sent };
+  return { sent };
 }
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const subject = `https://${req.headers.host || 'bingueros-app.vercel.app'}`;
-  const vars = Object.keys(process.env).filter((k) => /KV|REDIS|UPSTASH|REST_API/.test(k)).sort();
-  if (!REDIS_URL || !REDIS_TOKEN) {
-    return res.status(req.method === 'GET' ? 200 : 503).json({ configured: false, error: 'not-configured', vars });
+  if (!configured) {
+    return res.status(req.method === 'GET' ? 200 : 503).json({ configured: false, error: 'not-configured' });
   }
   try {
     if (req.method === 'GET') {
       const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
       if ('run' in q) return res.status(200).json({ ok: true, ...(await runDue(subject)) });
       const lastRun = Number(await redis('GET', 'bing:lastrun')) || null;
-      return res.status(200).json({ configured: true, devices: Number(await redis('SCARD', 'bing:devs')) || 0, lastRun });
+      return res.status(200).json({ configured: true, lastRun });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
 
@@ -185,9 +170,10 @@ module.exports = async (req, res) => {
 
     if (action === 'subscribe') {
       const sub = body.sub || {};
-      if (!/^https:\/\//.test(sub.endpoint || '') || JSON.stringify(sub).length > 4000) return res.status(400).json({ error: 'bad-sub' });
-      await redis('SET', `bing:dev:${device}`, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys || {} }));
-      await redis('SADD', 'bing:devs', device);
+      if (!validEndpoint(sub.endpoint) || JSON.stringify(sub).length > 4000) return res.status(400).json({ error: 'bad-sub' });
+      const saved = Number(await redis('EVAL', SUBSCRIBE_SCRIPT, 3, `bing:dev:${device}`, 'bing:devs', `bing:newdev:${await sha256hex(clientIp(req))}`,
+        device, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys || {} }), MAX_NEW_DEVICES));
+      if (!saved) return res.status(429).json({ error: 'too-many' });
       return res.status(200).json({ ok: true });
     }
     if (action === 'inbox') {
@@ -216,8 +202,8 @@ module.exports = async (req, res) => {
 
     // ----- Acciones de una cuadrilla: hace falta su contraseña (derivada) -----
     const { group, auth } = body;
-    const bad = await checkGroup(group, auth);
-    if (bad) return res.status(bad).json({ error: bad === 401 ? 'auth' : bad === 429 ? 'too-many' : 'bad-request' });
+    const denied = await checkGroup(req, group, auth);
+    if (denied) return res.status(denied).json({ error: AUTH_ERRORS[denied] });
 
     if (action === 'join') {
       if (!(await redis('EXISTS', `bing:dev:${device}`))) return res.status(404).json({ error: 'no-device' });
@@ -237,6 +223,7 @@ module.exports = async (req, res) => {
       const { kind } = body;
       const ref = body.ref == null ? null : String(body.ref);
       if (!KINDS.has(kind) || (ref !== null && !REF.test(ref))) return res.status(400).json({ error: 'bad-request' });
+      if (Number(await redis('EVAL', NOTIFY_RATE_SCRIPT, 1, `bing:notify:${group}`)) > MAX_NOTIFY) return res.status(429).json({ error: 'too-many' });
       const devices = ((await redis('SMEMBERS', `bing:gdevs:${group}`)) || []).filter((d) => d !== device);
       const prefs = (await redis('HGETALL', `bing:gprefs:${group}`)) || [];
       const prefMap = {};

@@ -2,7 +2,7 @@
 
 // BingAPP: los planes de tus cuadrillas. Todo lo que se sincroniza viaja cifrado (AES-GCM) con una
 // clave derivada de la contraseña de cada cuadrilla; el servidor solo guarda bloques ilegibles.
-const APP_VERSION = '0.6.0';
+const APP_VERSION = '0.6.1';
 const track = (path) => { try { window.va?.('pageview', { path }); } catch (_) { /* sin analítica */ } };
 const trackLabel = (label) => track(`/${String(label).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
 
@@ -399,6 +399,7 @@ function groupSwitcher() {
 }
 
 // ---------- Entrar o crear una cuadrilla ----------
+const MIN_PASSWORD = 10; // solo al crear una cuadrilla: a las que ya existen se entra con la suya
 function loginFormHTML(id) {
   return `<form id="${id}" class="login-card">
     <label class="field"><span>Nombre de la cuadrilla</span><input name="name" autocomplete="organization" required placeholder="Los del jueves" /></label>
@@ -416,7 +417,7 @@ function wireLoginForm(form) {
     registering = !registering;
     form.querySelector('.invite-wrap').hidden = !registering;
     form.querySelector('.login-hint').textContent = registering
-      ? 'Elige un nombre y una contraseña para la cuadrilla y pásaselos a tus amigos para que entren.'
+      ? `Elige un nombre y una contraseña de al menos ${MIN_PASSWORD} caracteres (mejor varias palabras) y pásaselos a tus amigos para que entren.`
       : 'La contraseña es la misma para toda la cuadrilla.';
     form.querySelector('.switch-btn').textContent = registering ? 'Ya tengo cuadrilla: entrar' : 'Crear una cuadrilla nueva';
     submit.textContent = registering ? 'Crear cuadrilla' : 'Entrar';
@@ -427,7 +428,7 @@ function wireLoginForm(form) {
     const name = safeName(values.get('name'));
     const password = String(values.get('password'));
     if (!name || !password) return;
-    if (registering && password.length < 6) return toast('La contraseña debe tener al menos 6 caracteres');
+    if (registering && password.length < MIN_PASSWORD) return toast(`La contraseña debe tener al menos ${MIN_PASSWORD} caracteres`);
     if (registering && password !== String(values.get('password2'))) return toast('Las contraseñas no coinciden');
     submit.disabled = true;
     submit.textContent = registering ? 'Creando…' : 'Entrando…';
@@ -1053,7 +1054,7 @@ function openPlan(plan) {
       ${missing.length ? `<p class="muted small pad">Faltan por responder: ${missing.map((m) => esc(m.name)).join(', ')}</p>` : ''}` : ''}
 
       <p class="list-label">Entradas, fotos y documentos</p>
-      <div class="att-grid" id="att-grid">${alive('attachments').map((a) => `<button type="button" class="att" data-att="${esc(a.id)}">${a.type.startsWith('image/') ? `<span class="att-img" data-thumb="${esc(a.id)}">${icon('image', 26)}</span>` : `<span class="att-pdf">${icon('file', 28)}<small>PDF</small></span>`}<span class="att-name">${esc(a.name)}</span></button>`).join('')}
+      <div class="att-grid" id="att-grid">${alive('attachments').map((a) => `<button type="button" class="att" data-att="${esc(a.id)}">${attKind(a) === 'image' ? `<span class="att-img" data-thumb="${esc(a.id)}">${icon('image', 26)}</span>` : `<span class="att-pdf">${icon('file', 28)}<small>${attKind(a) ? 'PDF' : 'No compatible'}</small></span>`}<span class="att-name">${esc(a.name)}</span></button>`).join('')}
         <label class="att add"><span class="att-plus">${icon('plus', 26)}</span><span class="att-name">Añadir foto o PDF</span><input id="att-input" type="file" accept="image/*,application/pdf,.pdf,.heic,.heif" hidden></label></div>
 
       <p class="list-label">Quién lleva qué</p>
@@ -1355,23 +1356,31 @@ function updatePlanThread(planId) {
 }
 
 function escapeICS(value) {
-  return String(value || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  return String(value || '').replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
+// Fecha y hora reales: los datos vienen de otros móviles y en el .ics se escriben tal cual.
+const isDay = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 function downloadICS(plan) {
   if (!plan) return;
+  if (plan.date && !isDay(plan.date)) return toast('La fecha de este plan no es válida. Edítalo y vuelve a ponerla.');
   const day = plan.date || today();
   const date = day.replace(/-/g, '');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   let start;
   let end;
-  if (plan.time) {
+  if (isTime(plan.time)) {
     start = `DTSTART:${date}T${plan.time.replace(':', '')}00`;
     const e = new Date(`${day}T${plan.time}:00`);
     e.setHours(e.getHours() + 2);
     end = `DTEND:${localISO(e).replace(/-/g, '')}T${String(e.getHours()).padStart(2, '0')}${String(e.getMinutes()).padStart(2, '0')}00`;
   } else {
     start = `DTSTART;VALUE=DATE:${date}`;
-    const e = new Date(`${plan.endDate || day}T12:00:00`);
+    const e = new Date(`${isDay(plan.endDate) && plan.endDate >= day ? plan.endDate : day}T12:00:00`);
     e.setDate(e.getDate() + 1);
     end = `DTEND;VALUE=DATE:${localISO(e).replace(/-/g, '')}`;
   }
@@ -1409,9 +1418,18 @@ async function readAttachmentCache(id) {
     return v;
   } catch (_) { return null; }
 }
-async function deleteAttachmentCache(id) {
-  try { const db = await attachmentDB(); db.transaction('files', 'readwrite').objectStore('files').delete(id); db.close(); } catch (_) { /* */ }
+async function deleteAttachmentCache(...ids) {
+  if (!ids.length) return;
+  try {
+    const db = await attachmentDB();
+    const files = db.transaction('files', 'readwrite').objectStore('files');
+    ids.forEach((id) => files.delete(id));
+    db.close();
+  } catch (_) { /* */ }
 }
+// Solo se abren fotos JPEG y PDF, que es lo que sube la app. El tipo viene de los datos de la cuadrilla:
+// con otro (p. ej. HTML), «Abrir en otra pestaña» ejecutaría el archivo como si fuera de la app.
+const attKind = (a) => (a?.type === 'image/jpeg' ? 'image' : a?.type === 'application/pdf' ? 'pdf' : '');
 const isImageFile = (f) => (f.type || '').startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|avif)$/i.test(f.name || '');
 const isPdfFile = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
 const userError = (msg) => Object.assign(new Error(msg), { userMessage: msg });
@@ -1450,7 +1468,13 @@ async function putAttachment(plan, file) {
   payload.set(new Uint8Array(ct), 12);
   const parts = b64(payload).match(/.{1,680000}/g) || [];
   if (parts.length > 8) throw userError('El archivo es demasiado grande.');
-  for (let i = 0; i < parts.length; i++) await api('att-put', { id, i, n: parts.length, data: parts[i] });
+  try {
+    for (let i = 0; i < parts.length; i++) await api('att-put', { id, i, n: parts.length, data: parts[i] });
+  } catch (e) {
+    api('att-del', { id }).catch(() => {}); // que no se queden ocupando sitio las partes ya subidas
+    if (e.message === 'quota') throw userError('La cuadrilla ha llenado su espacio para fotos y documentos. Borra alguno que ya no haga falta y vuelve a intentarlo.');
+    throw e;
+  }
   await cacheAttachment(id, blob);
   const target = S.data.plans.find((p) => p.id === plan.id);
   if (!target) return;
@@ -1460,8 +1484,9 @@ async function putAttachment(plan, file) {
   persist();
 }
 async function getAttachment(meta) {
+  if (!attKind(meta)) throw userError('Este tipo de archivo no es compatible.');
   let cached = await readAttachmentCache(meta.id);
-  if (cached) return cached;
+  if (cached) return cached.type === meta.type ? cached : new Blob([cached], { type: meta.type });
   let encoded = '';
   for (let i = 0; i < meta.n; i++) encoded += (await api('att-get', { id: meta.id, i })).data;
   const bytes = unb64(encoded);
@@ -1472,7 +1497,7 @@ async function getAttachment(meta) {
 }
 const thumbUrls = new Map();
 async function loadThumbs(plan) {
-  for (const a of (plan.attachments || []).filter((x) => !x.deleted && x.type.startsWith('image/'))) {
+  for (const a of (plan.attachments || []).filter((x) => !x.deleted && attKind(x) === 'image')) {
     try {
       if (!thumbUrls.has(a.id)) thumbUrls.set(a.id, URL.createObjectURL(await getAttachment(a)));
       document.querySelectorAll(`[data-thumb="${a.id}"]`).forEach((el) => { el.innerHTML = `<img src="${thumbUrls.get(a.id)}" alt="">`; });
@@ -1551,7 +1576,7 @@ async function openAttachment(plan, attId, redraw) {
     const blob = await getAttachment(meta);
     url = thumbUrls.get(meta.id) || URL.createObjectURL(blob);
     const bodyEl = view.querySelector('.viewer-body');
-    const isImg = meta.type.startsWith('image/');
+    const isImg = attKind(meta) === 'image';
     bodyEl.innerHTML = `<div class="vz-box"><div class="vz-inner">${isImg ? `<img src="${url}" alt="${esc(meta.name)}" class="viewer-img">` : '<p class="vz-loading">Cargando…</p>'}</div></div>`;
     bodyEl.classList.add('zoomable');
     const box = bodyEl.querySelector('.vz-box');
@@ -1560,8 +1585,8 @@ async function openAttachment(plan, attId, redraw) {
     const pdfView = isImg ? null : renderPdfPages(blob, box, inner);
     setupZoom(view, box, inner, (z) => pdfView?.then((pv) => pv?.render(z)));
     view.querySelector('[data-v="full"]').addEventListener('click', () => setTimeout(() => pdfView?.then((pv) => pv?.render(pv.z || 1)), 350));
-  } catch (_) {
-    view.querySelector('.viewer-body').innerHTML = '<p class="muted small pad">No se pudo abrir el archivo. Comprueba la conexión.</p>';
+  } catch (e) {
+    view.querySelector('.viewer-body').innerHTML = `<p class="muted small pad">${esc(e.userMessage || 'No se pudo abrir el archivo. Comprueba la conexión.')}</p>`;
   }
 }
 
@@ -1936,6 +1961,7 @@ window.addEventListener('resize', closeMenu);
 function leaveGroup() {
   if (!confirm(`¿Salir de «${active.name}» en este dispositivo? Se borran los datos guardados aquí; la cuadrilla sigue existiendo y podrás volver a entrar con su contraseña.`)) return;
   const g = active;
+  const attIds = new Set(S.data.plans.flatMap((p) => (p.attachments || []).map((a) => a.id)).filter(Boolean));
   leavePush(g);
   for (const f of ['data', 'chat', 'chatSeq', 'chatRead', 'queue', 'me']) localStorage.removeItem(gk(g, f));
   stores.delete(g.group);
@@ -1949,7 +1975,11 @@ function leaveGroup() {
   closeSheet();
   render();
   updateSwState();
-  if (!groups.length) indexedDB.deleteDatabase('bingapp-att');
+  // Fotos y PDF guardados aquí: se borran los de esta cuadrilla, salvo los que también use otra.
+  for (const other of groups) for (const p of store(other).data.plans) for (const a of p.attachments || []) attIds.delete(a.id);
+  for (const id of attIds) if (thumbUrls.has(id)) { URL.revokeObjectURL(thumbUrls.get(id)); thumbUrls.delete(id); }
+  if (groups.length) deleteAttachmentCache(...attIds);
+  else indexedDB.deleteDatabase('bingapp-att');
 }
 function exportBackup() {
   const blob = new Blob([JSON.stringify({ app: 'bingapp', group: active.name, members: S.data.members, plans: S.data.plans, info: S.data.info }, null, 2)], { type: 'application/json' });
@@ -2019,7 +2049,7 @@ function openInfoSheet() {
 const HELP = [
   { icon: 'sparkle', title: 'Primeros pasos', items: [
     '<b>Instálala en el móvil</b> para abrirla como una app más (y para recibir avisos): en el iPhone o iPad, desde Safari, botón Compartir › <b>Añadir a pantalla de inicio</b>; en Android, desde Chrome, menú ⋮ › <b>Instalar aplicación</b>.',
-    'Entra en tu cuadrilla con su <b>nombre</b> y la <b>contraseña compartida</b>. Para crear una nueva solo eliges nombre y contraseña, y se los pasas a tus amigos.',
+    'Entra en tu cuadrilla con su <b>nombre</b> y la <b>contraseña compartida</b>. Para crear una nueva solo eliges nombre y contraseña (al menos 10 caracteres), y se los pasas a tus amigos.',
     'Después elige <b>quién eres</b> o crea tu perfil. Si no pones foto ni emoji, se ve la <b>inicial</b> de tu nombre.',
   ] },
   { icon: 'swap', title: 'Varias cuadrillas', items: [

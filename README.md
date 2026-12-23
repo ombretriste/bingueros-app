@@ -2,7 +2,7 @@
 
 *by OmT Finance*
 
-Versión **0.6.0** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
+Versión **0.6.1** (se muestra en la pantalla de inicio). Las correcciones y ajustes suben el último número (0.3.1); las novedades, el del medio (0.4.0).
 
 App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha, sitio, entradas y fotos, propuestas para votar, chat, avisos y bote de gastos. Todo cifrado en el dispositivo.
 
@@ -36,7 +36,7 @@ App web instalable (PWA) privada para tus cuadrillas de amigos: planes con fecha
 Como en TaskCTRL: el servidor no conoce los planes ni los mensajes. Los push llegan **vacíos**; el service worker pregunta qué ha pasado (`inbox`), descarga y **descifra en el móvil** lo que toque (con la clave guardada en IndexedDB `bingapp-sw`) y compone el aviso.
 
 - **Planes, propuestas, planes confirmados y mensajes**: al crear algo, la app llama a `notify` y el servidor avisa al resto de dispositivos de la cuadrilla (sin cron).
-- **Recordatorios** (`remind.js`, compartido por la app y el service worker): la víspera a las 20:00 y el mismo día 2 h antes (o a las 10:00). La app sube solo las horas (`schedule`); hace falta un **cron externo** cada 5 minutos que abra `https://bingueros-app.vercel.app/api/push?run` (cron-job.org, como TaskCTRL y RandomIt). `GET /api/push` dice cuántos dispositivos hay y la última ejecución (`lastRun`).
+- **Recordatorios** (`remind.js`, compartido por la app y el service worker): la víspera a las 20:00 y el mismo día 2 h antes (o a las 10:00). La app sube solo las horas (`schedule`); hace falta un **cron externo** cada 5 minutos que abra `https://bingueros-app.vercel.app/api/push?run` (cron-job.org, como TaskCTRL y RandomIt). `GET /api/push` dice la última ejecución (`lastRun`).
 - Se activan con la **campana** de arriba (o ⋯ › Ajustes › Avisos); mientras estén apagados, Planes muestra un aviso para activarlos (se puede cerrar). La campana lleva un punto si están apagados.
 - En el iPhone solo funcionan con la app añadida a la pantalla de inicio.
 
@@ -53,7 +53,12 @@ En el dispositivo: `bingapp:groups` (cuadrillas), `bingapp:active` y, por cuadri
 
 ## Seguridad
 
-CSP y cabeceras en `vercel.json`: solo código propio, conexiones solo a su servidor, `frame-src blob:` para ver los PDF, sin incrustar en otras webs. Crear cuadrillas está limitado a 10 por IP y hora; las contraseñas incorrectas, a 10 cada 15 minutos.
+- **CSP y cabeceras** en `vercel.json`: solo código propio, conexiones solo a su servidor, sin marcos (los PDF se dibujan en lienzos) y sin poder incrustar la app en otras webs.
+- **Contraseñas incorrectas** (`api/_guard.js`, común a `sync` y `push`): 10 cada 15 minutos por cuadrilla y conexión (IP, guardada solo como hash). Que entre otro miembro no borra los fallos. Con 200 fallos en una hora entre todas las conexiones se frena solo a las desconocidas: las que ya entraron bien en los últimos 30 días siguen pasando.
+- **Crear cuadrillas**: contraseña de al menos 10 caracteres (solo al crear), 10 altas por IP y hora y 40 intentos con nombres que ya existen.
+- **Adjuntos**: 200 y 150 MB (ya cifrados) por cuadrilla; los subidos antes de la 0.6.1 no suman. Solo se abren JPEG y PDF. Al salir de una cuadrilla se borran del dispositivo.
+- **Avisos**: solo se envía a los servicios de Google, Apple, Mozilla y Microsoft, sin seguir redirecciones; 20 dispositivos nuevos por IP y hora y 60 avisos por cuadrilla y minuto. `?run` no hace nada si la última pasada empezó hace menos de un minuto.
+- `GET /api/sync` y `/api/push` solo dicen si está configurado y la última pasada de recordatorios.
 
 ## Desarrollo
 
